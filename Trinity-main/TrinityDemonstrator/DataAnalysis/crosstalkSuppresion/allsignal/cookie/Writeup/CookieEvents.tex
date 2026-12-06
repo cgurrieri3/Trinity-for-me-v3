@@ -1,0 +1,111 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\captionsetup{font=small, labelfont=bf}
+\setlength{\emergencystretch}{6em}
+\newcommand{\src}[1]{\footnote{#1}}
+\newcommand{\tool}[1]{\texttt{#1}}
+\input{tables/numbers.tex}
+
+\begin{document}
+\begin{center}
+{\LARGE Cookie events: a sample of \Nev{} to check the rule by eye\par}\vspace{4pt}
+{\large 20 November 2026\par}\vspace{4pt}
+\texttt{\textasciitilde/crosstalkremoval/allsignal/cookie}
+\end{center}
+
+\paragraph{Changes since 19 November 2026.} New document.
+
+\section{What is being checked}
+A \emph{cookie} event is one in which 20 pixels of the camera give no signal while the rest work. In a flash this looks like a chocolate
+chip cookie: the lit camera is the dough and the 20 dead pixels are the chips. Such an event comes from a bad configuration of the camera
+and is to be skipped entirely (isGood = false in CorrectedData).\src{Decision 108 in \tool{\textasciitilde/crosstalkremoval/multiprimary/DECISIONS.md}.}
+
+The chips are always the same 20 channels: 6, 9, 38, 41, 65, 78, 84, 97, 110, 116, 134, 137, 166, 169, 193, 206, 212, 225, 238 and
+244.\src{\tool{scanAllSignal.C:100}, where the crosstalk template build already left these events out (its \texttt{f\_flat} state);
+\tool{chipCheck.C} found exactly these 20 dark pixels, and no other, in two flashes.} Because those channels carry no signal, their traces
+are flat in every event, with or without light. The rule tested here therefore works in every event, flash or not:
+\begin{center}
+\emph{cookie} $\Longleftrightarrow$ at least 15 of the 20 channels have an rms below 3\,ADC in samples 150--219.\src{\tool{scanAllSignal.C:101}
+(\texttt{kFlatFirst}, \texttt{kFlatLast}, \texttt{kFlatMin}); \tool{cookiePlots.C} applies it again to every event shown here.}
+\end{center}
+Four of the 20 (84, 116, 212, 244) are flat over the whole trace, including the pedestal window, samples 0--99. These are the
+``group 1'' flat pixels of \tool{FlatPixels.pdf}.
+
+\section{How the sample was drawn}
+The candidates are the \Ncand{} Test-tree events on \NcandNights{} nights that the flat-pixel scan of 17 November found in the cookie
+state.\src{\tool{make\_candidates.sh}: rows of \tool{../flatcheck/scan\_full/all\_events\_flat.txt} with flatstate $\ge 15$.} Each
+night's events were shuffled with a fixed seed, and the nights were then taken in turn (the first event of every night, then the second,
+and so on), so the sample spreads over the nights. Nothing was picked by eye. \tool{cookiePlots.C} read the candidates in that order and
+measured each one again. It kept the first \Nflash{} flashes (camera median amplitude above 300\,ADC) and the first \Nnoflash{}
+other events. To fill both groups it read \Nread{} candidates; \Nfail{} of them failed the rule on re-measuring.\src{Last line of
+\tool{sample\_pages.log}.} The \Nev{} events come from \Nnights{} nights.
+
+Each event has one page with two camera maps, sky up, in the usual camera-image style. The 20 cookie channels are outlined on both.
+\begin{itemize}[leftmargin=1.2em]
+  \item Top: the raw amplitude, the pedestal (mean of samples 0--99) minus the lowest sample of 230--250, in ADC. In a flash the cookie
+        is visible here directly.
+  \item Bottom: the rms of samples 150--219, in ADC, the quantity the rule uses. The colour scale is capped at 20\,ADC, so a flat channel
+        is always dark against working ones, even when one noisy SIAB reaches about 1000\,ADC.
+\end{itemize}
+
+\section{What the sample shows}
+Every number below comes from \tool{../sample\_pages/events.txt}, written by \tool{cookiePlots.C}.
+\begin{itemize}[leftmargin=1.2em]
+  \item All \Nflash{} flashes (camera median \FlashMedLo--\FlashMedHi\,ADC) are cookies by eye. In \NflashTwenty{} of them all 20 channels
+        are below $0.2\times$ the camera median amplitude, and in \NflashNoOther{} no other pixel is.
+  \item In \NallTwenty{} of the \Nev{} events all 20 channels are flat in samples 150--219. In the remaining one (event~\OddEvent,
+        Fig.~\ref{ev:\OddEvent}) \OddNtwenty{} are flat; the other two sit inside one SIAB that is very noisy in that event (the bright block in the
+        bottom map), and reach \OddHi\,ADC. It is still a cookie under the rule.
+  \item In events where all 20 are flat, their rms in samples 150--219 is at most \ChipRmsHi\,ADC (lowest \ChipRmsLo\,ADC), well below
+        the 3\,ADC cut.
+  \item In all \NpedFour{} events, exactly the four group-1 pixels are among the 20 flat in samples 0--99.
+  \item A caveat for the 3\,ADC cut: in quiet flashes a few other pixels can also be flat in samples 150--219. The quietest other pixel in
+        the sample has an rms of \OtherRmsLo\,ADC, and \NotherEv{} events have between 1 and \NotherMax{} other pixels below 3\,ADC. The
+        rule needs 15 of the specific 20, so this does not mark those events by itself. The full cookie scan (\tool{cookieScan.C}, running)
+        counts every event's flat channels among the 20, which will show whether an event without the cookie ever reaches 15.
+\end{itemize}
+What this sample cannot show: it holds Test-tree events only (no HLED-tree flashes). It also holds only events in which the flat-pixel
+scan found at least one pixel flat in samples 0--99, so a cookie event whose four group-1 pixels are not flat would be missing. On the
+one night scanned in full so far (20250122) there were none.\src{\tool{scan\_full}/\tool{pilot} \tool{counts.txt}: on 20250122 the
+cookie state and ``group-1 all flat'' select the same 644 Test and 100 HLED entries.}
+
+\begin{center}\scriptsize\setlength{\tabcolsep}{2.5pt}
+\begin{longtable}{rllrrrrrrrr}
+\caption{The \Nev{} events. $n_{20}$: of the 20 cookie channels, how many have rms $<3$\,ADC in samples 150--219. Chips / other:
+flashes only, the pixels below $0.2\times$ the camera median amplitude among the 20 / outside them. Median: camera median raw amplitude.
+Chip rms max: the highest rms of the 20 in samples 150--219. Others: the lowest rms of the other 236 pixels there, and how many of them
+are below 3\,ADC.}\label{tab:events}\\
+\toprule
+ & group & night & file & entry & $n_{20}$ & chips / other & median & chip rms & others & others \\
+ & & & & & & & (ADC) & max (ADC) & lowest (ADC) & $<3$\,ADC \\ \midrule\endfirsthead
+\toprule
+ & group & night & file & entry & $n_{20}$ & chips / other & median & chip rms & others & others \\
+ & & & & & & & (ADC) & max (ADC) & lowest (ADC) & $<3$\,ADC \\ \midrule\endhead
+\bottomrule\endfoot
+\input{tables/tab_events.tex}
+\end{longtable}
+\end{center}
+
+\section{Files and commands}
+\begin{itemize}[leftmargin=1.2em]\small
+  \item \tool{./make\_candidates.sh} $\to$ \tool{candidates.txt} (seed 20261120).
+  \item \tool{./run\_cookiePlots.sh candidates.txt sample\_pages 50 50} $\to$ \tool{sample\_pages/} (page PNG and PDF files,
+        \tool{events.txt}, \tool{pages.txt}) and \tool{sample\_pages.log} (one CHECK line per event).
+  \item \tool{Writeup/make\_cookiepdf.sh} $\to$ this PDF (\tool{make\_tables.sh} writes every number and table).
+  \item ROOT runs in \tool{DataAnalysis/containers/rootandexact.sif};\\ \LaTeX{} in \tool{\textasciitilde/trypeakprediction/Writeup/latex.sif}.
+\end{itemize}
+
+\clearpage
+\section{The \Nev{} events}
+\input{tables/event_pages.tex}
+\end{document}

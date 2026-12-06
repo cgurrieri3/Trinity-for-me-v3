@@ -1,0 +1,133 @@
+% Flowchart_tikz.tex (2026-11-16) -- how one event is corrected: the crosstalk model (allsignal/CrosstalkRemoval.h) and the
+% CorrectedData apply step (DataAnalysis/CorrectedData/scripts/ApplyCorrections.cpp). Plan i-have-updates-on-dreamy-rain step 3.
+% 2026-11-16: the output-file box (7) removed on the user's word, and the calibration box (6) with it: since the CorrectedData format change
+% of 2026-11-16 the files keep raw ADC and event cleaning calibrates. The chart ends at the corrected traces. Backup .bak20261116_withoutput.
+% Input by Flowchart_standalone.tex (-> Flowchart.pdf / .png) and by the note CrosstalkRemoval.tex.
+% Needs: tikz (arrows.meta, calc, fit), xcolor, amsmath, figures/fc_numbers.tex (written by make_numbers.sh: every number and
+% code line here; nothing is typed except the step names and the text). Typewriter lines = what the program prints at that step
+% 2026-11-23: the 2-cycle stop (DECISIONS 110) in the round box (iv) and the quadrant step (4d).
+% (model: AS_VERBOSE 1, rounds AS_VERBOSE 2; CorrectedData: CD_PRINT 1), so a log can be read against the boxes.
+\definecolor{fcM}{HTML}{0066CC}\definecolor{fcMf}{HTML}{EAF2FB}% the model (CrosstalkRemoval.h)
+\definecolor{fcB}{HTML}{C05000}\definecolor{fcBf}{HTML}{FCEFE6}% one mode-B round, inside every stage
+\definecolor{fcC}{HTML}{1B7F3B}\definecolor{fcCf}{HTML}{E8F5EC}% CorrectedData (ApplyCorrections.cpp)
+\newcommand{\fcsrc}[1]{\unskip\nobreak\hfill\penalty50\hskip0.6em\hbox{}\nobreak\hfill\mbox{\color{black!55}\textsf{#1}}}% code reference, right-aligned, never hyphenated
+\newcommand{\fcout}[1]{\\[1pt]{\color{black!70}\texttt{\tiny #1}}}% what the program prints
+\newcommand{\fchead}[1]{{\footnotesize\textbf{#1}}}
+\begin{tikzpicture}[
+  font=\scriptsize,
+  box/.style={draw=fcM, line width=0.6pt, fill=fcMf, rounded corners=2pt, inner sep=3pt, align=left, anchor=north west},
+  full/.style={box, text width=15.6cm},
+  lcol/.style={box, text width=9.2cm},
+  rnd/.style={box, draw=fcB, fill=fcBf, text width=5.55cm},
+  cdb/.style={box, draw=fcC, fill=fcCf, text width=15.6cm},
+  arr/.style={-{Stealth[length=2.2mm, width=1.7mm]}, line width=0.8pt, black!65},
+  loop/.style={-{Stealth[length=2mm, width=1.6mm]}, line width=0.7pt, fcM},
+  rarr/.style={-{Stealth[length=1.8mm, width=1.4mm]}, line width=0.6pt, fcB}]
+\def\fcGap{0.30}% vertical gap between boxes, cm
+\def\fcL{0.40}% x of the left column inside step 4, cm
+\def\fcR{10.05}% x of the round column, cm
+%------------------------------------------------------------------------------------------------ 0. input
+\node[full] (in) at (0,0) {%
+  \fchead{0. A merged event.} One entry of a tree with an \texttt{Events} branch of a \texttt{Merged\_<name>.root} file
+  (\texttt{Test}, \texttt{HLED}, \texttt{Forced}, \texttt{BiFocal}): 256 raw traces of 512 samples (ADC) and the hardware
+  trigger record \texttt{ROIMusicID}. \fcsrc{Model::Correct() CrosstalkRemoval.h:\LnModelCorrect}};
+%------------------------------------------------------------------------------------------------ 1. pixels
+\node[full] (pix) at ($(in.south west) + (0,-\fcGap)$) {%
+  \fchead{1. Every pixel: pedestal and raw amplitude.} Pedestal = mean of samples 0--\CPedLast; the pixel is readable if it has 512
+  samples (no pedestal range since 17 Nov) and not flat if the rms of those samples is $\ge \CFlat$\ ADC. Raw amplitude
+  $y^{\rm raw}$ = pedestal $-$ the lowest sample in \CWzero--\CWone\ (signal up); saturated if that sample is $\le \CFloor$\ ADC.
+  \fcsrc{Prep() CrosstalkRemoval.h:\LnPrep}};
+%------------------------------------------------------------------------------------------------ 2. trigger SIAB
+\node[full] (trg) at ($(pix.south west) + (0,-\fcGap)$) {%
+  \fchead{2. The trigger SIAB.} The \texttt{ROIMusicID} cell that fired $\to$ its MUSIC (8 pixels) $\to$ its SIAB (16 pixels);
+  with two cells, the one whose MUSIC holds the brighter pixel. \emph{Fallback} to the brightest pixel's SIAB: 1 = no trigger
+  record (e.g.\ \texttt{HLED}), 2 = the cell's SIAB has no pixel $\ge \SetPrimADC$\ ADC.
+  \fcsrc{Trigger() :\LnTrigger}};
+%------------------------------------------------------------------------------------------------ 3. primaries
+\node[full] (pri) at ($(trg.south west) + (0,-\fcGap)$) {%
+  \fchead{3. Primaries (amplitude only, no connection rule).} Trigger SIAB: its brightest pixel, plus every pixel with
+  $y^{\rm raw} > \SetPrimPct\,\%$ of it \emph{and} $\ge \SetPrimADC$\ ADC. Every other SIAB: every pixel with
+  $y^{\rm raw} > \SetPrimADC$\ ADC. Saturated pixels always; their template by floor run $n$ (samples at the floor), a missing
+  run $\to$ the next shorter the pixel has, $n \ge 5 \to 4 \to 3$, logged \texttt{P<p>\_satrun<n>\_used<m>} (20 Nov,
+  {\color{black!55}\textsf{fitNsource.h:\LnSatCaseFor}}). SIABs in order: the trigger SIAB, then by brightest primary; primaries brightest first. \textbf{No primary anywhere: nothing is subtracted, the traces stay as read.}
+  \fcout{xtr: trigger cell <c> (<n> ROI values) -> SIAB <s>, fallback <0|1|2> (...); brightest P<p> <y> ADC; PI rule; <N> SIABs with primaries: TS<s>(Q<q>): P<p> <y> ...;}
+  \fcsrc{PrimariesPI() :\LnPrimPI}};
+%------------------------------------------------------------------------------------------------ 4. per quadrant
+\node[anchor=north west, inner sep=0pt, text width=15.6cm, align=left] (h4) at ($(pri.south west) + (0.1,-0.42)$) {%
+  \fchead{4. Quadrant by quadrant} (crosstalk crosses SIABs only inside a quadrant of $2\times2$ SIABs), the trigger SIAB's quadrant
+  first, then by brightest primary. \fcsrc{Run() :\LnQuadLoop}};
+\node[lcol] (a4) at ($(h4.south west) + (\fcL - 0.1,-0.22)$) {%
+  \fchead{4a. The quadrant's next SIAB $S$} (trigger SIAB first, then by brightest \emph{cleaned} primary). The first is fitted
+  on the raw traces. The waiting ones are \emph{cleaned} of the quadrant crosstalk of the SIABs fitted so far, $\times$ the
+  provisional $K_Q$ of 4c, delayed by its $\delta_Q$, and their primaries are chosen again on the cleaned traces (18 Nov);
+  none left $\to$ no fit of its own (flag), corrected in 4d.
+  \fcout{Q<q> primary search on traces cleaned of S<s'> x K\_Q <K> delayed <d>: S<s> raw primaries (raw->cleaned ADC) ...; cleaned primaries <n>: ...}
+  \fcsrc{CleanTrace() :\LnClean, search :\LnCleanPrim}};
+\node[lcol] (b4) at ($(a4.south west) + (0,-\fcGap)$) {%
+  \fchead{4b. SIAB fit in stages $m = 1, \dots, M$} ($M$ = primaries of $S$). Stage $m$ fits the $m$ brightest primaries; the
+  others are left out (neither source nor measured pixel). Each stage starts from the previous stage's $K_S$, $\delta_S$ and
+  times and runs mode-B rounds (right) until they settle. The last stage gives $K_S$, $\delta_S$ and every pixel's
+  $(A_i, t_i)$. One primary ($M = 1$): $K_S$ is fitted as well. Fewer than \CMinRecv\ pixels to measure $K$ on: $K_S = 1$,
+  $\delta_S = 0$.
+  \fcout{S<s> stage <m>/<M> (<m> primaries in, <M-m> left out): K\_S <K> +- <err>, delta\_S <d>, <r> rounds converged; ...}
+  \fcsrc{FitSIABNew() :\LnFitSIAB, stages :\LnStage}};
+\node[lcol] (c4) at ($(b4.south west) + (0,-\fcGap)$) {%
+  \fchead{4c. Provisional quadrant fit} (only while more SIABs of the quadrant wait). The quadrant fit of 4d, one pass, with
+  the SIABs fitted so far as the sources, measured on every other pixel of the quadrant (18 Nov) $\to$ a provisional $K_Q$,
+  $\delta_Q$. Used only to clean the waiting SIABs in 4a.
+  \fcout{Q<q> provisional K\_Q <K> +- <err>, delta\_Q <d>, chi2/ndf <c> with S<s> in (<n> receivers, ...) -> cleans the candidate SIABs before their primary search}
+  \fcsrc{QuadProvisional() :\LnQuadProv}};
+\node[lcol] (d4) at ($(c4.south west) + (0,-\fcGap - 0.12)$) {%
+  \fchead{4d. Quadrant step: $K_Q$, $\delta_Q$.} Measured on the quadrant's pixels that receive another SIAB's crosstalk: data
+  minus its own SIAB's crosstalk ($\times K_S$, delayed $\delta_S$, fixed), then the same joint fit as in the round (iii) with
+  $K_Q$, $\delta_Q \in [\SetDQminNs, \SetDQmaxNs]$\,ns and each pixel's own $(A_i, t_i)$. With $\ge 2$ source SIABs their
+  primaries are refitted on traces cleaned of $K_Q Z_Q$, with $K_S$ and $\delta_S$ \textbf{fixed}. Starts from the last
+  provisional value; $\le \SetMaxQRounds$ rounds, the same stop rule and 2-cycle stop (iv). Then the next quadrant.
+  \fcout{Q<q> round <r>: K\_Q <K> +- <err>, delta\_Q <d>, chi2/ndf <c> (<n> receivers, <n> free); ... CONVERGED}
+  \fcsrc{QuadStepNew() :\LnQuadStep, refit :\LnQuadRefit, 2-cycle :\LnCycleQuad}};
+% loop 4c -> 4a: more SIABs in this quadrant
+\draw[loop] (c4.west) -- ++(-0.28,0) |- node[pos=0.25, above, rotate=90, font=\tiny, text=fcM]{more SIABs} (a4.west);
+\draw[arr] (a4.south) -- (b4.north);
+\draw[arr] (b4.south) -- (c4.north);
+\draw[arr] (c4.south) -- node[right, font=\tiny, text=black!65]{last SIAB of the quadrant fitted} (d4.north);
+%------------------------------------------------------------------------------------------------ the round (inset)
+\node[rnd] (r0) at (\fcR, 0 |- a4.north) {%
+  \fchead{One mode-B round} (inside every stage of 4b)};
+\node[rnd] (r1) at ($(r0.south west) + (0,-0.18)$) {%
+  \textbf{(i) Fit the primaries}: each primary's own pulse $A_j$, $t_j$, with the other primaries' crosstalk $\times K$,
+  delayed $\delta$ (start $K = 1$, $\delta = 0$). \fcsrc{FitSources :\LnFitSources}};
+\node[rnd] (r2) at ($(r1.south west) + (0,-0.18)$) {%
+  \textbf{(ii) Predict} the crosstalk in every pixel $i$ of the SIAB from the library templates $X_{ji}$:\\
+  \hspace*{0.6em}$Z_i(n;\delta) = \sum_{j \ne i} X_{ji}\bigl(10(n - \delta) - t_j\bigr)$\\
+  (sum over the primaries $j$ in the stage; $\times A_j$ where the template is linear).};
+\node[rnd] (r3) at ($(r2.south west) + (0,-0.18)$) {%
+  \textbf{(iii) Joint fit over all pixels} (signal in every pixel):\\
+  \hspace*{0.6em}$y_i(n) = A_i P_i(10n - t_i) + K\,Z_i(n;\delta)$\\
+  $K$ in closed form for fixed $t_i$, $\delta$; each $t_i$ on a \CTstep\,ns grid over $\pm\CTrange$\,ns; $\delta$ on a
+  \SetDStepNs\,ns grid over $[\SetDSminNs, \SetDSmaxNs]$\,ns, lowest $\chi^2$. Window $\CWinLo$ to $+\CWinHi$\,ns after the
+  earliest primary; weight $1/\max(1, \mathrm{rms}_i)^2$. A primary enters with its fitted pulse removed.
+  \fcsrc{SIABJoint :\LnSIABJoint, JointK :\LnJointK}};
+\node[rnd] (r4) at ($(r3.south west) + (0,-0.18)$) {%
+  \textbf{(iv) Settled?} $|\Delta K| < \SetTolK$, the same $\delta$, every $|\Delta A| < \SetTolA$\ ADC and $|\Delta t| <
+  \SetTolT$\,ns (from round 2) $\to$ stage done. \textbf{2-cycle stop} (from round 4): rounds $r = r{-}2$ and $r{-}1 = r{-}3$
+  ($|\Delta K| < \CycTolK$, the same $\delta$), $r \ne r{-}1$ $\to$ stop, keep the one of $r$, $r{-}1$ with the lower $\chi^2$/ndf.
+  Else the next round with the new $K$, $\delta$; after \SetMaxRounds\ rounds: ``NOT converged''.
+  \fcout{S<s> stage <m>/<M> round <r>: ... CONVERGED | S<s> (stage <m>/<M>) 2-CYCLE STOP at round <r>; ...}\fcsrc{:\LnStopS, 2-cycle :\LnCycleUse}};
+\draw[rarr] (r1.south) -- (r2.north); \draw[rarr] (r2.south) -- (r3.north); \draw[rarr] (r3.south) -- (r4.north);
+\draw[rarr] (r4.east) -- ++(0.16,0) |- node[pos=0.25, below, rotate=90, font=\tiny, text=fcB]{next round} (r1.east);
+\draw[densely dashed, line width=0.6pt, fcB] (b4.east) -- (b4.east -| r1.west);
+% frame of step 4
+\node[draw=black!45, dashed, rounded corners=3pt, inner sep=4pt, fit=(h4)(a4)(d4)(r4)] (g4) {};
+\draw[arr] (pri.south -| a4.north) -- (a4.north |- g4.north);
+%------------------------------------------------------------------------------------------------ 5. correction
+\node[full] (cor) at ($(g4.south west) + (0.0,-\fcGap)$) {%
+  \fchead{5. Correction of the raw traces:} raw$'$ = raw $+$ the subtracted crosstalk (it is predicted signal-up). A pixel of
+  SIAB $S$ that is not a primary loses $K_S\times$ the crosstalk of $S$'s primaries (delayed $\delta_S$) $+$ $K_Q\times$ that of
+  the quadrant's other source SIABs (delayed $\delta_Q$). A primary loses the other primaries' crosstalk (never its own pulse)
+  and the other SIABs' $\times K_Q$. A pixel of a SIAB without primaries in such a quadrant loses $K_Q\times$ all of it. Other
+  quadrants are untouched. A saturated primary keeps its samples at the ADC floor as read.
+  \fcout{xtr RESULT: <n> primaries (<n> saturated) in <N> SIABs, <n> quadrants; S<s> K\_S <K> d <d> ... | Q<q> K\_Q <K> d <d>; flags ...}
+  \fcsrc{Apply() :\LnApply, sum :\LnApplyAdd}};
+\draw[arr] (in.south) -- (pix.north); \draw[arr] (pix.south) -- (trg.north); \draw[arr] (trg.south) -- (pri.north);
+\draw[arr] (d4.south) -- (d4.south |- cor.north);
+\end{tikzpicture}

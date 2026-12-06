@@ -1,0 +1,219 @@
+This script takes the simulation data and then convert them to mimic real data to run through the eventcleaning
+
+to run locally (the whole campaign, or one run folder with the 4th argument)
+./run_script.sh <YYYYMMDD> <SIMRUN> [GROPT|CARE|TDEM] [runFolder]
+./run_script.sh 20260924 taudavid GROPT
+./run_script.sh 20260924 taudavid CARE
+./run_script.sh 20260924 taudavid TDEM
+./run_script.sh 20260803 muonkiet CARE
+./run_script.sh 20260924 taudavid CARE 20260924_00065601_daro   <- one run folder only
+
+./run_all.sh runs every date/simrun in folders.csv through run_script.sh (GROPT)
+on the local node (slow)
+
+<YYYYMMDD>_<SIMRUN> names a folder under simdata/sofiadata/. Every stage is read
+from sofiadata (simDataDir in PlotCamera.cpp); a campaign that only exists under
+simdata/daviddata (e.g. 20260413_16190401_daro) is not found unless that line is
+changed. Two layouts are handled automatically:
+
+  flat      <YYYYMMDD>_<SIMRUN>/<stage>/Tilt_*/*.root
+  campaign  <YYYYMMDD>_<SIMRUN>/<YYYYMMDD_RUN_xx>/<stage>/Tilt_*/*.root
+
+The newer sofia productions are the campaign form, e.g.
+simdata/sofiadata/20260924_taudavid/20260924_00065601_daro/CARE/Tilt_90.000000/,
+so one call walks every run folder underneath the campaign and writes them all
+into a single set of outputs named after the campaign. Run folders that are
+still producing, or that have no ISOG file yet, are reported and skipped, so the
+finished part of a night can be analysed while the rest is running. The tilt
+folder is matched on its "Tilt_" prefix, so the tilt angle does not have to be
+known in advance.
+
+ISOG columns
+------------
+The shower information is matched to the events by row number: ISOG row N
+describes tree entry N (checked to hold on all 58 run folders of 20260916 -
+715 rows against 715 entries, and so on). SimRootFiles now verifies both halves
+of that before reading a run: the column names in the ISOG header have to be the
+ones it assigns to the SEvent, and the row count has to equal the tree entry
+count. A run that fails either check is skipped rather than written out with
+shower parameters sitting on the wrong events.
+
+The 22 stored columns are, in order:
+  PolarAngle AzimuthAngle XTel YTel ZTel TelescopeRadius XMax NMax X0 Lambda
+  NeutrinoEnergy DecayLength ShowerStartX ShowerStartY ShowerStartZ
+  TauEmergenceProb EmergencePointX EmergencePointY EmergencePointZ
+  GlobeTheta GlobePhi TauEnergy
+ISOG also writes PExit, LastSurfaceCode, RunCHASMFlag and MasterSeed after
+those; SEvent has no field for them, and MasterSeed is a 128 bit integer that
+would not fit a Float_t anyway.
+
+ISOG writes "nan" for a column that does not apply to a shower - ShowerStartX/Y/Z
+on anything that never decayed. Reading the row with "iss >> Float_t" stopped
+dead on that token and left every later column unset, which is why tau energy
+came back missing on 20260916: the first nan is column 12, so only 12 of the 26
+columns were ever read. The row is now converted one token at a time, so a nan
+stays in its own column.
+
+Each event records the run folder it came from in the Sim tree (SimRun), and
+the histogram/canvas keys in plots_*.root are named
+h_<date>_<run folder>_<event> so they stay unique across the campaign.
+
+GROPT and CARE
+--------------
+the 4th argument of SimRootFiles picks which simulation stage to read.
+GROPT (the default) reads the ray traced photons out of T1 and makes the
+1mm / 6mm camera views. CARE reads the FADC traces out of Events/T0 and
+makes the 16x16 PE camera view from one sample of every pixel. That sample is
+found per event: each pixel's pedestal is the mean of its first 10 samples
+(kCarePedBins), and the camera is imaged at the sample where the brightest pixel
+(the one that fires the trigger) peaks, searching only after those 10 samples
+(FindCareSnapshot in PlotCamera.h). Every pixel is read at that one sample, so
+the image is a snapshot, not a per pixel peak map; the z axis says which sample
+it was ("PE at timebin N"). Sample 38 (kCareTimeBin) is used only when no pixel
+rises above its pedestal. An event is triggered when the brightest pixel of the
+image reaches 20 PE (kTriggerPE); untriggered events still go into the Sim tree
+with Triggered = false.
+
+Both read the same ISOG row for a shower, so the event label, the Sim tree and
+the Test tree carry the same information either way. Each stage writes into its
+own folder, data/<date>/<GROPT|CARE>/, so the two do not overwrite each other:
+    GROPT  pdf_<date>_<tag>_1mm6mm.pdf, pdf_<date>_<tag>_6mmPE.pdf
+    CARE   pdf_<date>_<tag>_PE.pdf, traces_<date>_<tag>.root (every FADC trace)
+    both   datafiles_<date>_<tag>.root (Sim + Test trees), plots_<date>_<tag>.root
+<tag> is the simrun, or <simrun>_<runFolder> when one run folder is given.
+
+TDEM - plots from the existing _tdem.root files
+-------------------------------------------------
+Newer CARE folders already hold <name>_tdem.root next to the CARE readout: the
+converted Sim tree (SEvent, ISOG shower information, trigger flag) and Test
+tree (512 sample demonstrator traces). When those exist, the conversion does not
+have to be redone to get the camera pages:
+
+    ./run_script.sh 20260924 taudavid TDEM
+    ./run_script.sh 20260924 taudavid TDEM 20260924_00065601_daro   <- one run folder
+
+TDEM (TDEMS also works) reads only the _tdem.root files in the CARE folders and
+writes into data/<date>/CARE_tdems/:
+    pdf_<date>_<tag>_PE.pdf     the same square PE camera pages as CARE
+    plots_<date>_<tag>.root     the histograms and canvases of those pages
+It writes no datafiles_*.root (the _tdem.root files are that output), no
+traces_*.root (there is no raw readout to overlay), and needs no ISOG file.
+The CARE samples are decoded back out of the Test traces (baseline minus
+sample, from sample 156), so the image, the snapshot bin and the 20 PE trigger
+come out exactly as in a CARE pass - checked bin by bin on
+20260924_00065601_daro. The page label leaves out "Total Photons", which the
+_tdem.root files do not carry. Each event prints the image trigger next to the
+trigger flag stored in the tdem Sim tree, and the run ends with a TDEM summary
+line counting any disagreements. The condor scripts do not handle TDEM yet.
+
+Camera orientation
+------------------
+The simulation keeps the inversion of the optics: in the raw pixel layout the
+sky is at the bottom and the ground at the top, the same as the raw
+demonstrator data. Every camera image on the PDF pages and in plots_*.root
+(h_*_1mm, h_*_6mm, h_*PixelsPE and the C_* canvases) is a copy flipped in both
+axes (SkyUpCopy in PlotCamera.h), so it is drawn sky up and the horizon overlay
+sits below the centre for tilts under 90. The datafiles_*.root (Sim and Test
+trees) are built from the unflipped images and keep the raw layout, so they
+match the data going into the event cleaning. kPrintSkyUpCheck (PlotCamera.h)
+prints, per flipped image, the brightest raw bin and the bin it is drawn in.
+
+Horizon overlay
+---------------
+Every camera page has a dashed horizon line and an arrow labelled "Up" pointing
+to the sky (DrawHorizonOverlay in PlotCamera.h). The tilt is read off the
+Tilt_* folder name, the same value stored on the SEvent; tilt is the zenith
+angle of the optical axis, so 90 puts the horizon on the camera centre and a
+tilt under 90 looks (90 - tilt) deg above it. The camera sees 3.87 deg over 16
+pixels (0.242 deg a pixel), so the line is only in the picture within about
+1.9 deg of tilt 90; outside that only the arrow is drawn. The overlay is black on
+the GROPT pages (mostly empty, white) and white on the CARE/TDEM pages. It is
+drawn on the pad only: the histograms, datafiles and trace files are not touched.
+Each input file prints "Horizon: tilt <t> deg, row <r> of 0-15".
+
+Emergence angle
+---------------
+The "Emergence Angle" on the page label is the tau's elevation above the local
+horizon at the emergence point: IUtilities::GetEmergenceAngle(PolarAngle) =
+90 deg - PolarAngle, with PolarAngle (ISOG column 0, the CHASM zenith) in
+radians. The polar version of GetEmergenceAngle is in ExACT from 2026-10-25 and
+in rootandexact.sif from 2026-10-27 (the older image is
+containers/rootandexact.sif.bak.3). SimRootFiles loads libExACT.so from the
+container it runs in, so run it with the current image: an older one returns
+the polar angle unchanged and the label shows about 1.5 (radians). Check on
+20260924_00065601_daro: triggered showers 83/121/138/159 give
+3.00/5.63/9.17/3.88 deg.
+
+to recompile (inside containers/rootandexact.sif, against its ExACT in /exact)
+./compile_script.sh
+
+-------------------------------------------------
+CONDOR - one job per run folder
+
+A campaign is far too much for one node: 20260924_taudavid is about 920 run
+folders. Each run folder is self contained though - its own GROPT/CARE files and
+its own ISOG file describing the same showers - so they parallelise with no
+merging of shower information needed.
+
+    ./submit_sim.sh <YYYYMMDD> <SIMRUN> [GROPT|CARE]
+    ./submit_sim.sh 20260924 taudavid CARE
+
+submit_sim.sh walks the campaign, writes the run folders that actually have both
+a stage folder with .root files and an ISOG .txt to
+condor_lists/run_folders_<date>_<simrun>_<simtype>.txt, and submits one job per
+line. Folders still being produced are reported and left out rather than queued
+for a job that would only skip them on the node. Run with DRYRUN=1 to write the
+list and print the submit command without submitting.
+
+    plotcamera.submit    one job per run folder, queued from that list
+    run_condor_sim.sh    runs inside the job: rebuilds the directory tree that
+                         SimRootFiles expects out of the flat transferred
+                         inputs, then runs it for that one run folder
+
+Only that run folder's stage and ISOG directories are transferred, not the whole
+campaign. Note a CARE folder carries its .vbf along with the .root, about 30 MB
+per job.
+
+Every output file is named with the run folder in it,
+datafiles_<date>_<simrun>_<runFolder>.root, so the jobs all write into the
+shared data/<date>/<simtype>/ without overwriting each other. To get back the
+single tree a local pass produces:
+
+    ./merge_sim_output.sh <YYYYMMDD> <SIMRUN> [GROPT|CARE]
+
+which hadds them into datafiles_<date>_<simrun>.root and leaves the per run
+folder files in place.
+
+To reproduce one failed job by hand, give run_script.sh the same run folder the
+job got:  ./run_script.sh 20260924 taudavid CARE 20260924_00065601_daro
+
+ISOG columns are dumped per shower when ISOGVERBOSE=1 is set; it is off by
+default because 22 lines an event would bury the condor log. CAREVERBOSE=1 does
+the same for the CARE readout: one line per pixel (256 an event) with its
+pedestal and the value at the imaged sample.
+
+-------------------------------------------------
+CONDOR - the older flat layout (still here, unchanged)
+create the file that has all sim files to run over
+./get_folders_tocsv.sh
+then
+condor_submit convertsim2data.submit
+    uses ./run_condor.sh for inside the job
+NOTE: this path assumes the old flat GROPT/Tilt_91.560000 layout (see
+run_condor.sh and the transfer_input_files line in the submit file); use
+submit_sim.sh above for campaign folders.
+
+-------------------------------------------------
+HIVE how to run
+how to run
+
+./SimRootFiles YYYYMMDD SIMRUN MOUNT [GROPT|CARE|TDEM] [runFolder]
+MOUNT  y      the TrinityDemonstrator folder is bound at /mnt (what run_script.sh does)
+       n      the /storage/osg-otte1/shared/TrinityDemonstrator paths in PlotCamera.h
+       <dir>/ reads <dir>/simdata/sofiadata/ and writes <dir>/DataAnalysis/SimulationAnalysis/data/
+              (e.g. a scratch folder with simdata linked in, to test without touching data/)
+samples
+./SimRootFiles 20250529 Tilt_91.560000 y
+./SimRootFiles 20250529 Tilt_91.560000 y CARE
+./SimRootFiles 20260924 taudavid y CARE
+./SimRootFiles 20260924 taudavid y TDEM 20260924_00065601_daro

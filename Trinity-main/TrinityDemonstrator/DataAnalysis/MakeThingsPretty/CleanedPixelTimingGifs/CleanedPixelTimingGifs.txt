@@ -1,0 +1,13 @@
+Output,File,Event
+Timing20250517_0423,/cedar/DataAnalysis/MergedData/Output/20250517/Merged_CoBo0_AsAd0_2025-05-17T04:23:48.835_0000.root,13
+TimingSim20260924_00065601,/cedar/simdata/sofiadata/20260924_taudavid/20260924_00065601_daro/CARE/Tilt_90.000000/v230E7to9_BSM_1.000_E_8.000000_Ze_45.000000_Az_0.000000_tdem.root,138
+TimingSim20260924Large6,/cedar/simdata/sofiadata/20260924_taudavid/20260924_000712170_daro/CARE/Tilt_90.000000/v230E7to9_BSM_1.000_E_8.000000_Ze_45.000000_Az_0.000000_tdem.root,171
+TimingSim20260924Large2,/cedar/simdata/sofiadata/20260924_taudavid/20260924_000737435_daro/CARE/Tilt_90.000000/v230E7to9_BSM_1.000_E_8.000000_Ze_45.000000_Az_0.000000_tdem.root,73
+TimingSim20260924Medium1,/cedar/simdata/sofiadata/20260924_taudavid/20260924_000807763_daro/CARE/Tilt_90.000000/v230E7to9_BSM_1.000_E_8.000000_Ze_45.000000_Az_0.000000_tdem.root,49
+TimingSim20260924Medium6,/cedar/simdata/sofiadata/20260924_taudavid/20260924_000752606_daro/CARE/Tilt_90.000000/v230E7to9_BSM_1.000_E_8.000000_Ze_45.000000_Az_0.000000_tdem.root,181
+TimingSim20260924Small3,/cedar/simdata/sofiadata/20260924_taudavid/20260924_000826974_daro/CARE/Tilt_90.000000/v230E7to9_BSM_1.000_E_8.000000_Ze_45.000000_Az_0.000000_tdem.root,42
+Timing20250517_0727,/cedar/DataAnalysis/MergedData/Output/20250517/Merged_CoBo0_AsAd0_2025-05-17T07:27:48.839_0000.root,29
+Timing20250517_0721,/cedar/DataAnalysis/MergedData/Output/20250517/Merged_CoBo0_AsAd0_2025-05-17T07:21:48.838_0000.root,13
+Timing20250517_0421,/cedar/DataAnalysis/MergedData/Output/20250517/Merged_CoBo0_AsAd0_2025-05-17T04:21:48.835_0000.root,27
+Timing20250517_0639,/cedar/DataAnalysis/MergedData/Output/20250517/Merged_CoBo0_AsAd0_2025-05-17T06:39:48.838_0000.root,21
+Timing20250517_0815HighRate,/cedar/DataAnalysis/MergedData/Output/20250517/Merged_CoBo0_AsAd0_2025-05-17T08:15:48.727_0000.root,247

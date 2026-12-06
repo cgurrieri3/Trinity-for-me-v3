@@ -1,0 +1,1335 @@
+\documentclass[11pt]{article}
+
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+
+\input{figures/numbers.tex}
+\input{figures/srclines.tex}
+\input{figures/modes_numbers.tex}
+\input{figures/modes_check.tex}
+\input{figures/numbers5.tex}
+\input{figures/numbers_error.tex}
+\input{figures/srclines_v4.tex}
+\input{figures/example_adc_check.tex}
+
+\captionsetup{font=small, labelfont=bf}
+\setlist{itemsep=2pt, topsep=4pt}
+\setlength{\emergencystretch}{8em}
+\renewcommand{\UrlBreaks}{\do\/\do\_\do\-\do\.\do\:}
+\Urlmuskip=0mu plus 0.1mu
+
+\newcommand{\ns}{\,\mathrm{ns}}
+\newcommand{\ADC}{\,\mathrm{ADC}}
+\newcommand{\code}[1]{\texttt{#1}}
+% Sources. \tool{file:line} = a code line, log line or record; a line break is allowed after the colon.
+\def\toolsplit#1:#2\relax{#1\ifx\relax#2\relax\else:\allowbreak\toolstrip#2\fi}
+\def\toolstrip#1:{#1}
+\newcommand{\tool}[1]{\textsf{[}\texttt{\toolsplit#1:\relax}\textsf{]}}
+\newcommand{\logl}[1]{\textsf{[}\texttt{\toolsplit#1:\relax}\textsf{]}}
+% decision n of DECISIONS.md, with the line the build script found for it
+\newcommand{\dec}[2]{\textsf{[}decision~#1, \texttt{DECISIONS.md:#2}\textsf{]}}
+% body text keeps its sources in footnotes, so that it reads cleanly
+\newcommand{\src}[1]{\footnote{#1}}
+% the analysis note this procedure follows, cited with its equation / section / page
+\newcommand{\note}[1]{\cite[#1]{XT}}
+\newcommand{\Sset}{\mathcal{S}}
+\newcommand{\Qset}{\mathcal{Q}}
+\newcommand{\Uset}{\mathcal{U}}
+
+\title{Removing crosstalk when several pixels of one SIAB are bright\\[4pt]
+       \large How the multi-source correction works, what it gave on 6 and 9 November 2026, and what is still open}
+\author{Trinity Demonstrator analysis --- \texttt{\textasciitilde/crosstalkremoval/multiprimary}}
+\date{13 November 2026}
+
+\begin{document}
+\begin{center}
+{\LARGE Removing crosstalk when several pixels of one SIAB are bright\par}\vspace{4pt}
+{\large How the multi-source correction works, what it gave on 6 and 9 November 2026, and what is still open\par}\vspace{6pt}
+Trinity Demonstrator analysis --- \texttt{\textasciitilde/crosstalkremoval/multiprimary} \quad$\cdot$\quad 13 November 2026
+\end{center}
+\thispagestyle{empty}
+
+\noindent
+This note is an introduction to the multi-source crosstalk correction for anyone new to it. It explains the idea
+(Section~\ref{sec:intro}), the procedure step by step (Section~\ref{sec:procedure}), the results
+(Sections~\ref{sec:results}--\ref{sec:v4err}) and what is still open (Section~\ref{sec:issues}). Values are in ADC.
+Footnotes give the code line, log or decision record behind each statement, and~\cite{XT} is the analysis note that the
+procedure follows.
+
+\subsection*{What changed on 13 November 2026}
+\begin{itemize}[itemsep=1pt, topsep=2pt, leftmargin=1.2em]\small
+  \item The camera pages end with a new panel (right): the camera after the correction with the sources unmasked, every
+        pixel on the scale of the brightest one, no boxes. The example pages (Figs.~\ref{fig:ex2}--\ref{fig:ex5}) are drawn with the current code, still with the
+        Friday method, so their source boxes now show before / after values; their numbers are
+        unchanged.\src{\dec{74}{\DocDecRawPanel}; \tool{multiprimary/applytemplatesNsource.C:\NSrcRawPanel},
+        \tool{multiprimary/applytemplatesNsource.C:\NSrcRawDraw}; $\ExAdcSame$ of $\ExAdcAll$ example summaries equal
+        Friday's $\times 24.1$ (\path{Writeup/build/example_adc_check.txt}); \dec{61}{\DocDecSrcLabels}.}
+\end{itemize}
+
+\subsection*{What changed on 9 and 10 November 2026}
+\begin{itemize}[itemsep=1pt, topsep=2pt, leftmargin=1.2em]\small
+  \item A diagram now compares mode~A (not used) with mode~B (used) step by step, and a new appendix shows how mode~A is
+        calculated (Fig.~\ref{fig:modes}, Appendix~\ref{app:modeA}).
+  \item Raw source traces of 10 events per $M$ were overlaid without any adjustment, which showed that crosstalk-only
+        secondaries rise later than the primary; this could become a test for real sources but is not applied
+        (Section~\ref{sec:issuesxo}).
+  \item Scripts, file lists and sample plots were backed up before the changes, and the old result folders are now protected
+        from being overwritten (Section~\ref{sec:files}).
+  \item The subtracted crosstalk can now be delayed by one whole sample ($\pm10\ns$), chosen separately for the SIAB and the
+        quadrant pixels, because the readout clocks of two pixels can be one sample out of phase (Section~\ref{sec:v4shift}).
+  \item The quadrant pixels are now corrected with their own factor $K_Q$ instead of~1 (Section~\ref{sec:v4kq}).
+  \item Every output, plot and this note now give values in ADC rather than photoelectrons; the secondary cut now reads
+        ``$\ge 482\ADC$ raw'' and is otherwise unchanged.\src{\dec{50}{\DocDecADC}, \dec{52}{\DocDecADCcheck}.}
+  \item A noise profile of every pixel was measured from the samples before the trigger (Section~\ref{sec:v4noise}).
+  \item All $\VEvAllBig$ events with 2--5 sources were run again with the shift and $K_Q$ (\texttt{pages\_v4}): no event's
+        quadrant gets worse any more (Friday: $\FQuaWorseAll$) (Section~\ref{sec:v4res}).
+  \item The cost of keeping crosstalk-only secondaries was measured: no primary's corrected peak changes by more than
+        $\ErPrimRelMax\,\%$, so the $10\,\%$ criterion, which applies to the primaries, passes (Section~\ref{sec:v4err}).
+  \item The grey noise histogram of Fig.~\ref{fig:rms} now shows each event's own noise, so that before, after and noise all
+        come from the same event (Section~\ref{sec:rmsnoise}).
+  \item The three events that newly fail to converge were checked: in each, the shift $\delta_S$ flips from round to round,
+        and the fix is still to be chosen (Section~\ref{sec:issuesshift}).
+  \item The only event whose corrected traces are all flat was checked: it was already flat on Friday, and the template of
+        its saturated primary has only 10 build events, possibly including this one (Section~\ref{sec:issuesflat}).
+  \item On the camera pages the red source boxes now show each source's value before and after the correction instead of the
+        fitted amplitude; this is done for six example events, and all pages are redrawn once it is
+        approved.\src{\dec{61}{\DocDecSrcLabels}; the six events are in \path{examples_srclabels/} (\path{README.txt}).}
+\end{itemize}
+
+\clearpage
+\tableofcontents
+\clearpage
+
+%=====================================================================================================
+\section{Overview}
+\label{sec:intro}
+
+\subsection{The problem}
+When a pixel sees a large pulse, a small copy of it shows up in the readout of nearby pixels. This is electronic
+crosstalk. The analysis note~\cite{XT} measures it with single-pixel muons and stores it as templates. For every bright
+\emph{source} pixel $j$ there is the waveform expected in every \emph{receiving} pixel $i$ per unit of source amplitude
+\note{eq.~(1), p.~1}. The crosstalk is strongest in the source's own SIAB, a block of 16 pixels. It is weaker in the other
+48 pixels of the source's $8\times8$ quadrant, and too small to matter anywhere
+else.\src{\tool{../library/ACCESS.md:\DocAccessPixels}; outside the quadrant $|T_{ij}| \le 0.007$,
+\tool{../CHECKLIST.md:\DocOtherPix}.}
+
+With one bright pixel, removing crosstalk is a subtraction: fit the source's amplitude, predict its crosstalk from the
+templates, and subtract the prediction. When \emph{several} pixels of one SIAB are bright, each of them also receives
+crosstalk from the others, so no source's own amplitude can be measured without knowing the others'. The note's answer is to
+fit all sources together and then subtract from each pixel only the \emph{other} pixels' contributions
+\note{Sec.~4, eqs.~(5)--(6), p.~3}. This document describes how that was implemented and how well it works.
+
+\subsection{The correction in five steps}
+\begin{enumerate}
+  \item \textbf{Find the sources.} The brightest pixel is the \emph{primary}. The pixels of its SIAB that touch it and
+        reach $\ScanSecADC\ADC$ before any correction are the \emph{secondaries} (Section~\ref{sec:sources}).
+  \item \textbf{Fit the sources.} Each source is first fitted alone, then all of them together. In the joint fit each
+        source's model contains its own pulse plus the predicted crosstalk from the other sources
+        (Sections~\ref{sec:start}--\ref{sec:joint}).
+  \item \textbf{Measure how much of the prediction is really there.} The SIAB pixels that are not sources carry only
+        crosstalk. A single factor $K$ scales the prediction onto their average (Section~\ref{sec:K}). $K$ is usually below
+        one: the templates over-predict. Since 9 November the best delay of the prediction is also found here, in whole
+        samples (Section~\ref{sec:v4shift}).
+  \item \textbf{Feed $K$ back into the fit} and repeat until $K$ stops changing. This is ``mode~B''
+        (Section~\ref{sec:modeB}).
+  \item \textbf{Subtract.} The SIAB pixels lose $K\times$ the predicted crosstalk. The sources lose $K\times$ the other
+        sources' crosstalk and never their own pulse. The quadrant pixels lose $1\times$ the prediction on Friday and
+        $K_Q\times$ it since 9 November, where $K_Q$ is the same factor measured on the quadrant
+        (Sections~\ref{sec:correction}--\ref{sec:v4corr}).
+\end{enumerate}
+
+\subsection{The runs}
+Two full runs exist (Table~\ref{tab:runs}): the \textbf{Friday run} of 6 November 2026 (folder \texttt{pages/}), and the
+\textbf{9 November run} with the time shift and $K_Q$ (\texttt{pages\_v4/}). Both use the same events, found by one scan of
+$\ScanNights$ nights. This note covers the events with $M = 2$--$5$ sources: $\EvTwo$, $\EvThree$, $\EvFour$ and $\EvFive$
+events, $\EvAllBig$ in all. The detailed tables of the fit (Section~\ref{sec:resfri}) and the example pages
+(Section~\ref{sec:examples}) are from the Friday run. Section~\ref{sec:v4res} shows what changed on 9 November.
+
+\begin{table}[H]
+\centering\small
+\caption{The runs. Times are from the drivers' logs \logl{scan\_all/logs/driver.log}, \logl{pages/work/driver.log},
+\logl{logs/batch\_v4.log}. The scan ran with \texttt{run\_scanNsource.sh}, the others with \texttt{run\_pages.sh}.}
+\label{tab:runs}
+\begin{tabular}{l l l}
+\toprule
+run & output & when \\
+\midrule
+scan of $\ScanNights$ nights & \texttt{scan\_all/} & 6 Nov, \ScanStart--\ScanEnd \\
+Friday: correction + pages, $M = 1$--$5$ & \texttt{pages/primary1}--\texttt{5} & 6 Nov, \PagesStart--\PagesEnd \\
+9 Nov: $\delta$ and $K_Q$ on, $M = 2$--$5$ & \texttt{pages\_v4/primary2}--\texttt{5} & 9 Nov \\
+comparison (error study only) & \texttt{pages\_v3\_iter/} & 9 Nov \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\textbf{Not covered here:} how the template library was built (the note's Section~3 \note{Sec.~3, p.~2}, see
+\path{~/crosstalkremoval/library/ACCESS.md}); events with one source ($M = 1$, which are not re-run because the shift and
+$K_Q$ are not applied to them) or with $M \ge 6$; and the runs with a $241\ADC$ secondary cut (\texttt{pages\_10PE/}) or
+sorted by ``real'' sources (\texttt{pages/real\_sources*}). The same events were also corrected without pages from
+\AllStart{} to \AllEnd{} on 6 November (\texttt{applied\_all\_v2/}, including $M \ge 6$), with the same code.
+
+\subsection{The main results}
+\begin{itemize}
+  \item The SIAB pixels without a source become cleaner in \emph{every} event: their median rms goes
+        $\SibBTwo \to \SibATwo\ADC$ at $M = 2$ and $\SibBFive \to \SibAFive\ADC$ at $M = 5$ (Section~\ref{sec:resfri}).
+  \item On Friday the quadrant pixels were worse after the correction in $\FQuaWorseAll$ events. With $K_Q$ there are none, and
+        the quadrant's median rms after drops from $\FQuaATwo$--$\FQuaAFive$ to $\VQuaATwo$--$\VQuaAFive\ADC$
+        (Section~\ref{sec:v4res}).
+  \item A whole-sample shift is chosen in $\VdSnz$ of $\VEvAllBig$ events. The timing offsets are mostly a fraction of a
+        sample, which a whole-sample shift cannot follow (Section~\ref{sec:v4res}).
+  \item Most secondaries are crosstalk only: $\VXoSecBig$ of them, in $\VXoEvBig$ of the $\VEvAllBig$ events. Keeping them as
+        sources changes no primary's corrected peak by more than $\ErPrimRelMax\,\%$ (Section~\ref{sec:v4err}).
+  \item Open: the $\ScanSecADC\ADC$ raw secondary cut, timing offsets smaller than a sample, a few events that do not
+        converge, a joint fit that is often worse than the single fits, and the test with injected pulses
+        (Section~\ref{sec:issues}).
+\end{itemize}
+
+\subsection{How to read this note}
+\begin{itemize}
+  \item \note{eq.~$n$, p.~$p$} cites the analysis note~\cite{XT} by equation, section and page wherever something is taken
+        from it. Where the procedure departs from the note, the text says so.
+  \item \tool{file:line} in the footnotes and captions is a line of code, of a log or of a record. Paths are relative to
+        \path{~/crosstalkremoval/multiprimary/}. The code cited is the copy that each run kept: \path{pages/work/} and
+        \path{scan_all/build/} for Friday, \path{pages_v4/work/} for 9 November (md5 sums in Table~\ref{tab:files}).
+        The line numbers are found by \texttt{make\_writeup.sh} with \texttt{grep}, not typed.
+  \item \dec{$n$}{line} is entry $n$ of \path{DECISIONS.md}, the record of every choice made in this work.
+  \item Every number in the text, tables and figures is computed by a script from the run outputs
+        (\path{Writeup/MakeWriteupFigures.C}, \path{Writeup/MakeStep5Figures.C}, \path{errorstudy/ErrorStudy.C}) and read
+        in as a macro; none is typed by hand. The exceptions are event names and a few values quoted from logs, which carry a
+        footnote.
+  \item All values are in ADC. The Friday files store ADC$/24.1$ (``PE''); they are shown here multiplied by
+        24.1.\src{\dec{50}{\DocDecADC}, \dec{58}{\DocDecWriteup}.}
+\end{itemize}
+
+%=====================================================================================================
+\section{Notation}
+\label{sec:notation}
+The note's notation is kept \note{Sec.~2, eq.~(1), p.~1; Sec.~4, eq.~(5), p.~3}. The first index of a template is the
+\emph{receiving} pixel and the second the \emph{source} pixel. There are $M$ primary signals; signal $m$ comes from source
+pixel $j_m$ with amplitude $A_m$ and time $t_m$. The code and the folder names say $N$ for the number of sources, which is
+the note's $M$ (folder \texttt{primary}$M$).
+
+\begin{longtable}{>{$}l<{$} p{0.62\textwidth} l}
+\toprule
+\text{symbol} & meaning & unit \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{3}{l}{\emph{from the note}} \\
+i,\ j & receiving pixel, source pixel \note{eq.~(1), p.~1} & -- \\
+y_i(t) & pedestal-subtracted waveform of channel $i$, primary signal positive \note{eq.~(1), p.~1} & ADC \\
+t_n & $n \times 10\ns$, the sample times \note{eq.~(2), p.~2} & ns \\
+T_{jj}(u) & template of the primary signal in source pixel $j$, peak normalised to one \note{Sec.~2, p.~1} & -- \\
+T_{ij}(u) & crosstalk template in receiver $i$ per unit primary amplitude of source $j$ \note{eq.~(1), p.~1} & -- \\
+u & time relative to the peak of the primary signal \note{Sec.~3 step 5, p.~2} & ns \\
+M,\ m,\ j_m & number of primary signals (sources) in the event, their index, the source pixel of signal $m$ \note{eq.~(5), p.~3} & -- \\
+A_m,\ t_m & amplitude and time of signal $m$ \note{eq.~(5), p.~3} & ADC, ns \\
+y_i^{\rm model},\ y_i^{\rm clean} & the joint model and the cleaned waveform \note{eqs.~(5)--(6), p.~3} & ADC \\
+\multicolumn{3}{l}{\emph{added here}} \\
+r_i(n),\ p_i,\ \sigma_i & raw ADC of channel $i$ at sample $n$; its pedestal (mean of samples 0--99); the rms of those samples (the channel's noise in this event) & ADC \\
+g & $24.1$, the code's ADC-per-photoelectron constant\src{\tool{fit2primary.h:\SrcTwoConsts}.} & -- \\
+a_i & raw signal of pixel $i$: $\max_{230 \le n \le 250} y_i(t_n)$ & ADC \\
+\theta & the secondary cut, $\ScanSecADC\ADC$ on the raw signal $a_i$\src{\tool{CHECKLIST.md:\DocRule}.} & ADC \\
+k_m,\ W_m & peak sample of source $m$ (largest $y$ in samples 230--250) and its fit window $k_m-4, \dots, k_m+6$ & -- \\
+C^{(c)}_{ij}(u) & fixed-shape crosstalk template of case $c$ (not scaled by $A$; Section~\ref{sec:library}) & ADC \\
+X_{ij}(u; A) & the crosstalk of source $j$ in receiver $i$: $A\,T_{ij}(u)$ or $C^{(c)}_{ij}(u)$ (Eq.~\ref{eq:X}) & ADC \\
+t_{1/2,m} & time origin of a saturated source: where its rising edge crosses half its clipped height & ns \\
+\Uset & the unsaturated sources & -- \\
+\Sset,\ \Qset & the SIAB pixels without a source; the 48 pixels of the primary's $8\times8$ quadrant outside its SIAB & -- \\
+\kappa & the factor on the other sources' crosstalk inside the joint fit (code \texttt{xs}) & -- \\
+K,\ K_S & the factor that scales the predicted crosstalk onto the average of $\Sset$ (Eq.~\ref{eq:K}); written $K_S$ where it must be told apart from $K_Q$ & -- \\
+K_Q & the same factor measured on $\Qset$ (Section~\ref{sec:v4kq}) & -- \\
+\delta_S,\ \delta_Q & the whole-sample delay of the prediction subtracted from $\Sset$ and from $\Qset$ (Section~\ref{sec:v4shift}) & samples \\
+\bar Y,\ \bar Z & average data and average predicted crosstalk of a pixel set ($\Sset$ unless stated) & ADC \\
+\bar\sigma & noise of such an average: $\sqrt{\sum_i \max(1\ADC, \sigma_i)^2}/n$ over its $n$ pixels & ADC \\
+s_i & scale of the subtraction in pixel $i$ (Eq.~\ref{eq:clean}) & -- \\
+\rho_i & rms of $y_i$ about zero over $-50$ to $+700\ns$ after the earliest source; $\rho$ of a pixel set is the mean over its pixels & ADC \\
+\sigma_p & rms of the noise profile of pixel $p$, pooled over all events (Section~\ref{sec:v4noise}) & ADC \\
+\end{longtable}
+
+%=====================================================================================================
+\section{From the analysis note to this procedure}
+\label{sec:map}
+Table~\ref{tab:map} lines up each step of the note with what the code does. Departures are marked in bold.
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.40\textwidth} >{\raggedright\arraybackslash}p{0.53\textwidth}}
+\caption{The note's steps and what the code does.}\label{tab:map}\\
+\toprule
+the note~\cite{XT} & this procedure \\
+\midrule
+\endfirsthead
+\toprule
+the note~\cite{XT} & this procedure \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Subtract each channel's baseline, signal positive \note{Sec.~2, p.~1}. &
+Same: $y_i(t_n) = p_i - r_i(n)$, with $p_i$ the mean of samples 0--99.\src{\tool{applytemplatesNsource.C:\SrcApplyPed}.} \\
+Templates $T_{ij}$ are linear in $A$: ``doubling the primary signal doubles its crosstalk'' \note{Sec.~1, p.~1}. &
+\textbf{Departure (library):} linear for the quadrant and for SIAB mates below $1500\ADC$; above $1500\ADC$ and for
+saturated sources a fixed shape $C^{(c)}_{ij}$ (Section~\ref{sec:library}). \\
+Fit one primary signal: $A$, $t_0$ minimise $\sum_n [y_j(t_n) - A T_{jj}(t_n - t_0)]^2$ \note{eq.~(2), p.~2}. &
+Same, on the 11 samples $W_m$; used as the start of the joint fit.\src{\tool{CrosstalkTemplates.h:\SrcLibFitPrimary}.} \\
+``Start from candidate primary signals \dots{} Set candidate thresholds using noise data'' \note{Sec.~4, p.~3}. &
+\textbf{Departure (choice):} the candidates are the brightest pixel and the pixels of its SIAB with raw signal $\ge \theta =
+\ScanSecADC\ADC$ that touch it; the threshold is not set from noise data.\src{\tool{CHECKLIST.md:\DocRule}.} \\
+``When several pixels have primary signals, fit them together'', model Eq.~(5), minimised ``across channels and
+samples'' \note{Sec.~4, eq.~(5), p.~3}. &
+\textbf{Departure (choice):} the sum runs only over the unsaturated sources' own windows; the crosstalk ringing in other
+channels is not fitted because it is ``not reliable enough''. The other sources' crosstalk is multiplied by $\kappa$
+(mode~B).\src{\tool{../twoprimary/CHECKLIST.md:\DocChiOnly}, \tool{../twoprimary/CHECKLIST.md:\DocRinging},
+\tool{../twoprimary/CHECKLIST.md:\DocModeB}.} \\
+``Inspect the remaining differences for missed pulses or false candidates, then refit'' \note{Sec.~4, p.~3}. &
+Not done: every candidate is kept as a source.\src{\tool{DECISIONS.md:\DocDecXO}; a removal loop was tried and abandoned,
+\dec{54}{\DocDecNoDrop}.} \\
+Cleaned waveforms: subtract only other pixels' contributions, Eq.~(6) \note{eq.~(6), p.~3}. &
+Same sum, \textbf{departure:} scaled by $s_i = K$ on $\Sset$ and $\kappa$ on the sources. On $\Qset$, $s_i = 1$ on Friday
+(the note's Eq.~(6) exactly) and $s_i = K_Q$ since 9 November.\src{\tool{applytemplatesNsource.C:\SrcApplyCorr},
+\tool{pages\_v4/work/applytemplatesNsource.C:\VSrcCorr}.} \\
+The prediction is placed at the fitted times \note{eq.~(5), p.~3}. &
+\textbf{Departure (since 9 November):} the subtracted prediction may be delayed by one whole sample, one delay for $\Sset$ and
+one for $\Qset$ (Section~\ref{sec:v4shift}). \\
+``Flag saturated pulses'' \note{Sec.~5, p.~3}. &
+Saturated sources get no amplitude. Their template is chosen by the length of the run of samples at the ADC floor and placed at
+$t_{1/2}$. \\
+Test with injected known pulses \note{Sec.~5, p.~3}. &
+Not done yet (Section~\ref{sec:checks}). \\
+\end{longtable}
+
+%=====================================================================================================
+\section{The template library}
+\label{sec:library}
+The templates were built from single-pixel muons as the note's Section~3 describes \note{Sec.~3, eqs.~(2)--(3), p.~2} and
+packed into \path{~/crosstalkremoval/library/CrosstalkTemplates_v1.root}. The correction only reads them. For each source
+pixel there are seven cases:\src{\tool{../library/ACCESS.md:\DocAccessCases}, \tool{CrosstalkTemplates.h:\SrcLibCases}.}
+\begin{equation}
+X_{ij}(u; A) =
+\begin{cases}
+A\, T_{ij}(u) & \text{case 0 (mates\_low): $i$ in $j$'s SIAB, $j$ unsaturated, $A < 1500\ADC$}\\
+C^{(1)}_{ij}(u) & \text{case 1 (mates\_high): $i$ in $j$'s SIAB, $j$ unsaturated, $A \ge 1500\ADC$}\\
+A\, T_{ij}(u) & \text{case 2 (quadrant): $i$ in $j$'s quadrant, outside its SIAB, $j$ unsaturated}\\
+C^{(2+n_f)}_{ij}(u) & \text{cases 3--6: $j$ saturated with $n_f = 1$--$4$ samples at the ADC floor}
+\end{cases}
+\label{eq:X}
+\end{equation}
+Here $u = t - t_m$ for an unsaturated source and $u = t - t_{1/2,m}$ for a saturated
+one.\src{\tool{CrosstalkTemplates.h:\SrcLibPredict}.} Above $1500\ADC$ the crosstalk into the SIAB mates stopped growing with
+$A$, so a fixed shape is used there; the split was decided on 3 November
+2026.\src{\tool{CrosstalkTemplates.h:\SrcLibSplit}, \tool{../CHECKLIST.md:\DocSplitModel},
+\tool{../CHECKLIST.md:\DocSplitEvidence}.} Cases 0 and 2 are the note's linear form \note{eq.~(1), p.~1}; the fixed shapes
+of cases 1 and 3--6 are not in the note. The templates are stored on a $2.5\ns$ grid and interpolated
+linearly.\src{\tool{CrosstalkTemplates.h:\SrcLibInterp}.} Pixels outside the source's quadrant have no template; their
+measured response was $|T_{ij}| \le 0.007$.\src{\tool{../CHECKLIST.md:\DocOtherPix}.} In the code, $X_{ij}$ is
+\texttt{Library::Predict}: a receiver in the source's SIAB gets the source's SIAB case, every other receiver its quadrant
+case.\src{\tool{fitNsource.h:\SrcCaseFor}.}
+
+%=====================================================================================================
+\section{Selecting the events: the scan}
+\label{sec:scan}
+\texttt{scanNsource.C} read the raw files of $\ScanNights$ nights (2024-10-01 to 2025-12-31) and kept an event
+if:\src{\tool{scanNsource.C:\SrcScanHeader}, \tool{scanNsource.C:\SrcScanSelect}.}
+\begin{enumerate}[label=(\alph*)]
+  \item its brightest readable pixel (the primary) has $a_{j_1} \ge \ScanSecADC\ADC$;
+  \item no pixel outside the primary's SIAB reaches $\ScanOutADC\ADC$, so all sources are in one SIAB (this also removes
+        flasher events);
+  \item the primary and the SIAB's bright pixels are not on one of their burst nights;
+  \item a pixel with samples at the ADC floor shows one clean run of them in samples 200--299, at most 30 long;
+  \item the primary's baseline drifts by at most $\ScanDroop\ADC$, at most $\ScanFracDroop$ of the pixels drift by
+        more than $200\ADC$, and the primary's noise is at most $\ScanSigRatio$ times the camera median;
+  \item the ``20 flat channels'' state is absent.
+\end{enumerate}
+$M$ is counted with the correction's own rule (Section~\ref{sec:sources}). Per night, at most $\ScanCapOne$ events with
+$M = 1$ and $\ScanCapN$ per value of $M = 2$--$6$ ($\ScanCapSeven$ with $M \ge 7$) were stored with all 256 raw traces, and
+a night stopped once every cap was full.\src{\tool{scanNsource.C:\SrcScanCaps}, \tool{scanNsource.C:\SrcScanStore},
+\tool{scanNsource.C:\SrcScanStop}.} The stored events are therefore the first ones of each night in the driver's file order
+(every 8th file first), not a random sample. Tables~\ref{tab:scan} and~\ref{tab:scanN} give the counts.
+
+\begin{table}[H]
+\centering\small
+\begin{minipage}[t]{0.58\textwidth}\centering
+\caption{Events removed by the first criterion they fail (letters as in the list above); sums of
+\texttt{scan\_all/nights/*/counts.txt}.}\label{tab:scan}
+\input{figures/tab_scan.tex}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.38\textwidth}\centering
+\caption{Events passing (a)--(f) and stored, by number of sources $M$.}\label{tab:scanN}
+\input{figures/tab_scanN.tex}
+\end{minipage}
+\end{table}
+
+%=====================================================================================================
+\section{The correction, step by step}
+\label{sec:procedure}
+\texttt{run\_pages.sh} runs \texttt{applytemplatesNsource.C} on every stored event, six at a
+time.\src{\tool{pages/work/run\_pages.sh}, \tool{applytemplatesNsource.C:\SrcApplyHeader}.} Sections~\ref{sec:base}--\ref{sec:correction}
+describe the Friday version. Sections~\ref{sec:v4shift}--\ref{sec:v4corr} describe what was added on 9 November. For each
+event:
+
+\subsection{Baseline and signal}
+\label{sec:base}
+For every channel,
+\begin{equation}
+p_i = \frac{1}{100}\sum_{n=0}^{99} r_i(n), \qquad y_i(t_n) = p_i - r_i(n),
+\label{eq:y}
+\end{equation}
+as the note asks \note{Sec.~2, p.~1}. A channel with $p_i$ outside $3000$--$4100\ADC$ is
+unreadable.\src{\tool{applytemplatesNsource.C:\SrcApplyPed}.} $\sigma_i$, the rms of samples 0--99 about $p_i$, is the
+channel's noise in this event.
+
+\subsection{Finding the sources}
+\label{sec:sources}
+\texttt{FindSources} computes the raw signal $a_i$ of every pixel and takes\src{\tool{fitNsource.h:\SrcFindSources},
+\tool{fitNsource.h:\SrcFindPE}.}
+\begin{equation}
+j_1 = \arg\max_i a_i, \qquad
+\{j_2,\dots,j_M\} = \{\, i \in \mathrm{SIAB}(j_1) : a_i \ge \theta,\ i \text{ connected to } j_1 \,\},
+\end{equation}
+where ``connected'' means touching $j_1$ (diagonals included), directly or through other such
+pixels.\src{\tool{fitNsource.h:\SrcFindConnect}.} The secondaries are ordered by $a_i$. This rule, with
+$\theta = \ScanSecADC\ADC$ on the \emph{raw} signal, was chosen on 6 November 2026.\src{\tool{CHECKLIST.md:\DocRule}.} The
+note asks for thresholds set from noise data \note{Sec.~4, p.~3}; this one is not. Because the cut is on the raw signal,
+crosstalk alone can lift a pixel over it (Section~\ref{sec:issuesxo}).
+
+The other pixels are sorted into $\Sset$ (the primary's SIAB, not a source), $\Qset$ (the rest of its quadrant) and the other
+three quadrants, which are never touched.\src{\tool{applytemplatesNsource.C:\SrcApplyClasses}.}
+
+\subsection{Start values: each source alone}
+\label{sec:start}
+Each source is first described from its own trace: $k_m$ is its peak sample, and it is saturated if
+$r_{j_m}(k_m) \le 1\ADC$.\src{\tool{fitNsource.h:\SrcMakeSrc}, \tool{fitNsource.h:\SrcFitStart}.}
+\begin{itemize}
+  \item \textbf{Unsaturated:} the note's Eq.~(2) \note{eq.~(2), p.~2} on the window $W_m$,
+        \begin{equation}
+        (A_m, t_m) = \arg\min_{A,t} \sum_{n \in W_m} \big[y_{j_m}(t_n) - A\,T_{j_mj_m}(t_n - t)\big]^2 .
+        \label{eq:single}
+        \end{equation}
+        $A$ is solved in closed form at each $t$, and $t$ is scanned over $10k_m \pm 10\ns$ in $0.25\ns$ steps, followed by a
+        parabola through the best three points.\src{\tool{CrosstalkTemplates.h:\SrcLibFitPrimary},
+        \tool{../library/ACCESS.md:\DocAccessFit}.} These single-fit values are kept as $A_m^{\rm single}$ for comparison.
+  \item \textbf{Saturated:} $n_f$ is the number of samples at the floor in 200--299, the clipped height is
+        $A_{\rm clip} = p_{j_m} - \min_n r_{j_m}(n)$, and $t_{1/2,m}$ is where the rising edge crosses $A_{\rm clip}/2$,
+        interpolated linearly.\src{\tool{fit2primary.h:\SrcSatEdge}.}
+\end{itemize}
+
+\subsection{The joint fit}
+\label{sec:joint}
+In the window of every unsaturated source, the model is the note's Eq.~(5) \note{eq.~(5), p.~3}: the source's own pulse
+plus the other sources' crosstalk, scaled by $\kappa$:
+\begin{equation}
+y^{\rm model}_{j_m}(t_n) = A_m\,T_{j_mj_m}(t_n - t_m) \;+\; \kappa \sum_{m' \ne m} X_{j_m j_{m'}}(t_n - t_{m'};\, A_{m'}),
+\qquad n \in W_m,\ m \in \Uset .
+\label{eq:model}
+\end{equation}
+For a saturated source $t_{m'}$ is replaced by $t_{1/2,m'}$.\src{\tool{fitNsource.h:\SrcBuildX}.} The fit minimises
+\begin{equation}
+\chi^2 = \sum_{m \in \Uset}\ \sum_{n \in W_m} \big[\, y_{j_m}(t_n) - y^{\rm model}_{j_m}(t_n) \,\big]^2 .
+\label{eq:chi2}
+\end{equation}
+The note minimises over all channels and samples \note{Sec.~4, p.~3}. Eq.~(\ref{eq:chi2}) uses only the sources' own
+windows; this was a choice.\src{\tool{../twoprimary/CHECKLIST.md:\DocChiOnly}.}
+
+\paragraph{Amplitudes at fixed times.} If source $j_{m'}$ is unsaturated and its case into $j_m$ is linear (cases 0 and 2),
+its term in Eq.~(\ref{eq:model}) is $\kappa A_{m'} T_{j_mj_{m'}}$, which is linear in $A_{m'}$; otherwise it is a known shape.
+So at fixed times $\chi^2$ is quadratic in the unsaturated amplitudes. For $a, m \in \Uset$ let
+\begin{align}
+\phi_a^{(m)}(n) &= \delta_{am}\, T_{j_mj_m}(t_n - t_m) + \kappa\,\lambda_{am}\, T_{j_mj_a}(t_n - t_a), \\
+d_m(n) &= y_{j_m}(t_n) - \kappa \!\!\sum_{m' \notin \text{linear}} \!\! C^{(c)}_{j_mj_{m'}}(t_n - t_{m'}),
+\end{align}
+where $\lambda_{am} = 1$ if $a \ne m$ and the case of $j_a$ into $j_m$ is linear, else $0$. The sum in $d_m$ runs over the
+other sources whose term is a fixed shape. Setting $\partial\chi^2/\partial A_a = 0$ gives the linear system
+\begin{equation}
+\sum_{b \in \Uset} H_{ab}\, A_b = R_a, \qquad
+H_{ab} = \sum_{m \in \Uset}\sum_{n \in W_m} \phi_a^{(m)}(n)\,\phi_b^{(m)}(n), \qquad
+R_a = \sum_{m \in \Uset}\sum_{n \in W_m} d_m(n)\,\phi_a^{(m)}(n),
+\label{eq:normal}
+\end{equation}
+which is solved exactly: in closed form for one or two unknowns, by Gaussian elimination with pivoting
+above.\src{\tool{fitNsource.h:\SrcSolveAmps}.} With one source this is the closed-form amplitude of the note's Eq.~(2); it
+is the algebra the note shows for Eq.~(3) \note{p.~4}, with more than one unknown.
+
+\paragraph{Times.} The unsaturated times are scanned on the same $\pm10\ns$, $0.25\ns$ grid, and Eq.~(\ref{eq:normal}) is
+solved again for \emph{all} amplitudes at every grid point. With one unsaturated source its time is scanned
+alone.\src{\tool{fitNsource.h:\SrcScanOne}.} With 2 to 6, every \emph{pair} of times is scanned on the $81\times81$ grid,
+pair after pair, each scan followed by a parabola along both directions.\src{\tool{fitNsource.h:\SrcScanTwo}.} Pairs are
+used because scanning one time at a time ended in worse minima in 10 of 446 two-source test
+events.\src{\texttt{fitNsource.h} header, \tool{fitNsource.h:\SrcFitSources}.} The time of a saturated source is measured
+again with the others' crosstalk subtracted from its trace.\src{\tool{fitNsource.h:\SrcSatUpdate}.}
+
+\paragraph{Sweeps.} One sweep goes once through all sources. Sweeps repeat until no time moves by more than $0.01\ns$ from
+the start to the end of a sweep, at most 8 times.\src{\tool{fitNsource.h:\SrcSweeps}, \tool{fit2primary.h:\SrcTwoConsts};
+the ``net'' change rule is \tool{DECISIONS.md:\DocDecConv}.} If the SIAB case of a source flips back to one already tried,
+the sweep with the lowest $\chi^2$ is kept.
+
+\paragraph{Fit quality.} For the pages and Table~\ref{tab:results} the code also computes a weighted $\chi^2/\nu$ for the
+joint model and for the single fits of Eq.~(\ref{eq:single}), with $\sigma = \max(1\ADC, \sigma_{j_m})$ per sample and
+$\nu = \sum_{m \in \Uset}(11 - 2)$.\src{\tool{fitNsource.h:\SrcChi}.}
+
+\subsection{How much of the prediction is there: the factor $K$}
+\label{sec:K}
+With the fitted sources, the predicted crosstalk in every receiver is
+$z_i(t_n) = \sum_{m:\,j_m \ne i} X_{ij_m}(t_n - t_m; A_m)$.\src{\tool{applytemplatesNsource.C:\SrcApplyPredict}.} The SIAB
+pixels without a source carry only crosstalk, so they show how good the prediction is. The code averages their data and their
+prediction, $\bar Y(t_n) = \frac{1}{|\Sset|}\sum_{i\in\Sset} y_i(t_n)$ and $\bar Z(t_n) = \frac{1}{|\Sset|}\sum_{i\in\Sset}
+z_i(t_n)$, and takes the factor that best scales one onto the other:
+\begin{equation}
+K = \frac{\sum_n \bar Y(t_n)\, \bar Z(t_n)}{\sum_n \bar Z(t_n)^2}, \qquad -50\ns \le t_n - t_{\rm ref} \le 700\ns,
+\label{eq:K}
+\end{equation}
+where $t_{\rm ref}$ is the earliest source time ($t_{1/2}$ if saturated, else
+$10k_m$).\src{\tool{applytemplatesNsource.C:\SrcApplyK}.} This is the note's least-squares line through the origin
+\note{eq.~(3), p.~2; derivation p.~4}, with the events replaced by the samples, $z_{i,e}$ by $\bar Y$ and $A_e$ by $\bar Z$.
+$K$ is measured only if $\Sset$ has at least 4 pixels.\src{\tool{applytemplatesNsource.C:\SrcApplyKmin}.} Using one factor on
+the average of these pixels was decided on 6 November 2026.\src{\tool{../twoprimary/CHECKLIST.md:\DocKsum}.} $K < 1$ means that
+the summed templates predict more crosstalk than the SIAB pixels see (Section~\ref{sec:issuesK}).
+
+\subsection{Mode B: $K$ fed back into the fit}
+\label{sec:modeB}
+If the templates over-predict in the SIAB pixels, they probably over-predict in the sources too. Mode~B therefore puts $K$
+back into the fit as the factor $\kappa$ on the other sources' crosstalk, and repeats:\src{\tool{../twoprimary/CHECKLIST.md:\DocModeB},
+\tool{applytemplatesNsource.C:\SrcApplyLoop}.}
+\begin{equation}
+\kappa^{(1)} = 1;\quad \text{fit with } \kappa^{(r)} \to K^{(r)};\quad \kappa^{(r+1)} = K^{(r)};\quad
+\text{stop when } |K^{(r)} - \kappa^{(r)}| < 0.001 \text{ or } r = 20 .
+\end{equation}
+Every round starts the fit again from the single-fit values. Since 9 November the loop also needs the shift $\delta_S$ to stay
+the same (Section~\ref{sec:v4shift}).
+
+\paragraph{Mode A, the mode not used.} The code also has mode~A (argument \texttt{XKFIT} =
+0).\src{\tool{applytemplatesNsource.C:\SrcApplySig}.} The sources are fitted once with $\kappa = 1$, $K$ is measured once from
+that fit and applied to the SIAB pixels without a source, and the sources are corrected with factor 1. So $\kappa = 1$
+always, while $K$ is still measured and used, but only for the SIAB pixels. Mode~A is mode~B stopped after its first round,
+with the sources corrected $\times 1$ instead of $\times\kappa$. Figure~\ref{fig:modes} shows both modes step by step on the
+$M = \MdMTwo$ example event. Appendix~\ref{app:modeA} gives the mode-A calculation in full and compares the two modes on the
+four example events.
+
+\begin{figure}[p]
+\centering
+\input{ModeDiagram_tikz.tex}
+\caption{Mode A (left, not used) and mode B (right, used) on the $M = \MdMTwo$ example event, step by step
+(Appendix~\ref{app:modeA}). Panels and numbers are recomputed with the Friday code by \texttt{Writeup/ModeDiagram.C}; its
+results equal the code's own logs (mode A: \MdCheckA; mode B: \MdCheckB). The diagram alone: \texttt{Writeup/ModeDiagram.pdf}.}
+\label{fig:modes}
+\end{figure}
+
+\subsection{The correction}
+\label{sec:correction}
+The cleaned waveform is the note's Eq.~(6) \note{eq.~(6), p.~3} with a scale per pixel:
+\begin{equation}
+y^{\rm clean}_i(t) = y_i(t) - s_i \!\!\sum_{m:\, j_m \ne i}\!\! X_{ij_m}(t - t_m;\, A_m),
+\qquad
+s_i = \begin{cases} K & i \in \Sset \\ \kappa & i \text{ a source} \\ 1 & i \in \Qset \end{cases}
+\label{eq:clean}
+\end{equation}
+This is how the Friday run corrected.\src{\tool{applytemplatesNsource.C:\SrcApplyCorr}.} It is applied to the raw trace,
+$r'_i(n) = r_i(n) + s_i z_i(t_n)$, and the pedestal is then taken again from $r'_i$, as the library
+prescribes.\src{\tool{../library/ACCESS.md:\DocAccessConv}.} As the note asks \note{Sec.~4, p.~3}, a source never loses its
+own signal, only the other sources' crosstalk. A saturated source keeps its floor samples. If $K$ cannot be measured, $s_i = 1$
+on $\Sset$ too.\src{\tool{DECISIONS.md:\DocDecKapply}.} On Friday the quadrant factor $K_Q$ was computed and logged but not
+used.\src{\tool{applytemplatesNsource.C:\SrcApplyKQ}, \tool{DECISIONS.md:\DocDecQuadK}.}
+
+\subsection{Since 9 November: a whole-sample time shift $\delta$}
+\label{sec:v4shift}
+\paragraph{Why.} After the Friday correction some events kept spikes where data and subtracted prediction were slightly out of
+step. The readout clock of two pixels can be one sample out of phase, so the subtracted prediction may now be delayed by
+$-1$, $0$ or $+1$ samples. There is one delay per pixel average, not one per pixel: $\delta_S$ for $\Sset$ and $\delta_Q$ for
+$\Qset$.\src{\dec{45}{\DocDecShiftYour}; the spikes are described in the plan,
+\path{~/.claude/plans/shimmying-beaming-squirrel.md} (Context).}
+
+\paragraph{How.} For a pixel set ($\Sset$ or $\Qset$) with averages $\bar Y$ and $\bar Z$ as in Eq.~(\ref{eq:K}), and for each
+$\delta \in \{-1, 0, +1\}$,\src{\tool{pages\_v4/work/applytemplatesNsource.C:\VSrcDscan}.}
+\begin{equation}
+K(\delta) = \frac{\sum_n \bar Y(t_n)\, \bar Z(t_{n-\delta})}{\sum_n \bar Z(t_{n-\delta})^2}, \qquad
+\chi^2(\delta) = \frac{1}{N_s - 1} \sum_n \frac{\big[\bar Y(t_n) - K(\delta)\, \bar Z(t_{n-\delta})\big]^2}{\bar\sigma^2},
+\label{eq:Kdelta}
+\end{equation}
+summed over the $N_s$ samples with $-50\ns \le t_n - t_{\rm ref} \le 700\ns$. $\bar Z(t_{n-\delta})$ is the prediction delayed by
+$\delta$ samples, zero outside the trace.\src{\tool{pages\_v4/work/applytemplatesNsource.C:\VSrcZat}; $\bar\sigma$:
+\tool{pages\_v4/work/applytemplatesNsource.C:\VSrcSigAvg}.} The $\delta$ with the lowest $\chi^2$ is used (0 on a tie), and
+$K_S = K(\delta_S)$. With $\delta = 0$ this is Eq.~(\ref{eq:K}). The $\chi^2$ rule is a choice of this
+work.\src{\dec{46}{\DocDecShiftMine}.} A finer, continuous delay is also computed (every source's time moved by $-10$ to
+$+10\ns$ in $0.25\ns$ steps, $\bar Z$ predicted again), but only logged.\src{\tool{pages\_v4/work/applytemplatesNsource.C:\VSrcCont}.}
+
+\paragraph{Effect on the fit.} $\delta_S$ also delays the other sources' crosstalk inside the joint fit,
+$X_{j_m j_{m'}}(t_{n-\delta_S} - t_{m'})$ in Eq.~(\ref{eq:model}), and in each source's own
+correction.\src{\tool{pages\_v4/work/fitNsource.h:\VSrcCross}.} The mode-B loop now stops when
+$|K^{(r)} - \kappa^{(r)}| < 0.001$ \emph{and} $\delta_S$ did not change.\src{\tool{pages\_v4/work/applytemplatesNsource.C:\VSrcLoop}.}
+
+\subsection{Since 9 November: the quadrant factor $K_Q$}
+\label{sec:v4kq}
+On Friday the quadrant pixels were corrected with factor 1, although the templates over-predict there as much as in the SIAB
+(Section~\ref{sec:quad}). Now $K_Q$ and $\delta_Q$ are Eq.~(\ref{eq:Kdelta}) on the 48 pixels of $\Qset$, and they are
+applied.\src{\tool{pages\_v4/work/applytemplatesNsource.C:\VSrcKQ}, \dec{45}{\DocDecShiftYour}.} They do not enter the joint
+fit. With $M = 1$, $\delta$, $K_S$ and $K_Q$ are logged and nothing is applied, as on Friday.
+
+\subsection{The correction since 9 November}
+\label{sec:v4corr}
+Eq.~(\ref{eq:clean}) becomes\src{\tool{pages\_v4/work/applytemplatesNsource.C:\VSrcCorr}.}
+\begin{equation}
+y^{\rm clean}_i(t_n) = y_i(t_n) - s_i \!\!\sum_{m:\, j_m \ne i}\!\! X_{ij_m}(t_{n-\delta_i} - t_m;\, A_m),
+\qquad
+(s_i, \delta_i) = \begin{cases} (K_S, \delta_S) & i \in \Sset \\ (\kappa, \delta_S) & i \text{ a source} \\ (K_Q, \delta_Q) & i \in \Qset \end{cases}
+\label{eq:cleanv4}
+\end{equation}
+With $\delta \equiv 0$ and $s_i = 1$ on $\Qset$ it is the Friday correction, Eq.~(\ref{eq:clean}). Two switches turn the new
+parts off: \texttt{MP\_XSHIFT=0} and \texttt{MP\_QUADK=0}.\src{\tool{pages\_v4/work/applytemplatesNsource.C:\VSrcSwitch}.}
+
+\subsection{What is recorded}
+\label{sec:recorded}
+For every pixel the code records $\rho_i$ before and after the correction (over $-50$ to $+700\ns$ after $t_{\rm ref}$) and its
+noise $\sigma_i$.\src{\tool{applytemplatesNsource.C:\SrcApplyRms}.} For every source it records the raw signal $a_{j_m}$ and the
+signal once the other sources' crosstalk is removed,
+$\max_{230\le n\le250}[y_{j_m}(t_n) - \kappa z_{j_m}(t_n)]$.\src{\tool{applytemplatesNsource.C:\SrcApplyPeAfter}.} A
+secondary whose value is then below $\theta$ is called \textbf{crosstalk-only}: it passed the cut only because of the other
+sources' crosstalk. The event's line in \texttt{index.txt} and its \texttt{summary.txt} hold these
+numbers.\src{\tool{applytemplatesNsource.C:\SrcApplySummary}.}
+
+Every event folder has pages: the camera before and after, the fit of each source, how $K$ (and since 9 November $K_Q$) is
+found, and the whole quadrant (Section~\ref{sec:examples}). Since 10 November the red source boxes on the camera pages can show
+each source's signal before (raw) and after the others' crosstalk is removed, instead of its fitted amplitude, which moved to the
+page header. This is drawing only; the results are unchanged, and the pages of \texttt{pages\_v4} still show the fitted
+amplitude.\src{\dec{61}{\DocDecSrcLabels}.} Since 13 November the camera page also ends (right) with the camera after
+the correction with the sources unmasked: every pixel on one colour scale up to the brightest pixel after the correction
+(usually the primary), with no boxes, and every corrected trace under it with the sources on the scale. It shows how the
+corrected image looks on the scale of the primaries; the other three panels mask the sources as before. This is drawing only too, and the example pages of this note
+(Section~\ref{sec:examples}) have it.\src{\dec{74}{\DocDecRawPanel}; \tool{multiprimary/applytemplatesNsource.C:\NSrcRawPanel}.}
+
+%=====================================================================================================
+\section{Noise}
+\label{sec:v4noise}
+\paragraph{What ``noise'' means here.} $\sigma_i$ is the rms of a pixel's samples 0--99 about their mean, in the same
+event.\src{\tool{pages\_v4/work/applytemplatesNsource.C:\VSrcPed}.} The pages' ``noise'' and the noise columns of
+\texttt{index.txt} are its mean over a pixel set.\src{\tool{pages\_v4/work/applytemplatesNsource.C:\VSrcRms}.} The rms $\rho$
+is measured differently: about zero, over $-50$ to $+700\ns$ after the earliest source. So $\rho$ of a pixel with no signal
+left is close to, but not the same as, its $\sigma_i$.
+
+\paragraph{Noise profiles.} To see what the noise of each pixel looks like, one random sample $n$ of 0--99 was taken for every
+event and readable pixel, and $y = p_i - r_i(n)$ was filled into one histogram per pixel (TRandom3, seed 20261109), over all
+$\VEvAllBig$ events (\texttt{noise/NoiseProfiles.root}, \texttt{NoiseProfiles.pdf}). The rms $\sigma_p$ of a profile has a
+median of $\NzSigMed\ADC$ over the $\NzPix$ pixels, from $\NzSigMin$ to $\NzSigMax\ADC$ (Fig.~\ref{fig:v4noisemap}). It equals
+$\sqrt{\langle\sigma_i^2\rangle}$ over the events (median ratio $\NzRatio$). The profiles are not Gaussian: a median of
+$\NzAbove\%$ of the values lie above $+3\sigma_p$ (the pulse side), but only $\NzBelow\%$ below $-3\sigma_p$; a Gaussian
+would give $0.13\%$ on each side.\src{Measured from \texttt{noise/noise\_table.txt}.}
+
+Because $\sigma_p$ pools all nights, it is close to $25\ADC$ for every event. An event's own noise is not: it ranges from
+about 13 to $35\ADC$, and the nights of the $M = 2$ events are quiet. This is why Fig.~\ref{fig:rms} compares each event with
+its own noise (Section~\ref{sec:rmsnoise}).\src{\dec{55}{\DocDecStepFive}.}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{figures/noise_map.png}
+\caption{$\sigma_p$ of every pixel in ADC (numbers in the boxes), camera layout with the sky up; red lines: SIAB boundaries.
+This is page 1 of \texttt{noise/NoiseProfiles.pdf} without its header.}
+\label{fig:v4noisemap}
+\end{figure}
+
+%=====================================================================================================
+\section{Checks}
+\label{sec:checks}
+\begin{itemize}
+  \item \textbf{The joint fit reduces to the earlier fits.} On the 558 events of the five two-primary pools, the joint fit
+        with one source equals the one-source fit (\texttt{xtalk::FitPrimary}) on $\RegROne$ unsaturated primaries. With two
+        sources it equals the two-source fit (\texttt{fit2p::FitEvent}) on all $\RegRTwoEvents$ events, for $\kappa = 1$ and
+        $0.6$.\src{\logl{regression/regression.txt:\RegROneLine}, \logl{regression/regression.txt:\RegRTwoLine}.} The largest
+        difference in any amplitude, time or $\chi^2$ is $\RegMaxDiff$ (run of \RegDate). Re-running it for this note gave a
+        summary that is \RegSameSummary{} and $\RegEventRows$ per-event rows that are \RegSameEvents{}
+        (\path{Writeup/build/regression/}).
+  \item \textbf{The fit is reproducible.} The four example events (Section~\ref{sec:examples}) were run again with the Friday
+        code: $\ExSame$ of $\ExCmp$ result files are identical to the Friday ones, apart from the date in the header.
+  \item \textbf{The new code gives the old result with its switches off.} With \texttt{MP\_XSHIFT=0} and \texttt{MP\_QUADK=0}
+        the 9 November code reproduces the Friday result files exactly, and the regression above is
+        unchanged.\src{\dec{47}{\DocDecShiftReg}.}
+  \item \textbf{ADC units.} On the six example events every value equals the Friday value $\times 24.1$ within the print
+        rounding, and $K$, $\delta$, $\chi^2$ and the flags are identical.\src{\dec{52}{\DocDecADCcheck}.} The ``before'' rms of
+        all $\VEvFri$ events also equals Friday's $\times 24.1$ within the rounding of the files (largest difference
+        $\FMaxBefore\ADC$).
+  \item \textbf{The error-study re-runs} (Section~\ref{sec:v4err}) reproduce every result file and \texttt{index.txt} row of
+        \texttt{pages\_v4} and \texttt{pages\_v3\_iter}.\src{\logl{errorstudy/check\_dump.txt:2},
+        \logl{errorstudy/check\_dump.txt:3}.} In the $\ErEvBoth - \ErEvChanged$ events where no secondary was removed, all
+        $\ErUnchSame$ corrected traces agree bit for bit ($\ErUnchDiff$ differ).
+  \item \textbf{Not checked yet:} the note's test with injected known pulses \note{Sec.~5, p.~3}, which would show whether the
+        fitted amplitudes are biased. Without it, a smaller $\rho_i$ shows that crosstalk-like structure was removed, not that
+        the right amount was.
+\end{itemize}
+
+%=====================================================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{The Friday run, $M = 2$--$5$}
+\label{sec:resfri}
+Table~\ref{tab:results} summarises all $\EvAllBig$ events and Table~\ref{tab:sources} the sources;
+Figs.~\ref{fig:K}--\ref{fig:chi2} show the distributions. Everything is measured from \texttt{pages/primary}$M$\texttt{/index.txt}
+and the events' \texttt{summary.txt}. In short:
+\begin{itemize}
+  \item $K$ was measured in every event ($\KmeasTwo$, $\KmeasThree$, $\KmeasFour$, $\KmeasFive$ of $\EvTwo$, $\EvThree$,
+        $\EvFour$, $\EvFive$), with medians $\KmedTwo$, $\KmedThree$, $\KmedFour$, $\KmedFive$. The loop converged in all
+        but $\NoConvTwo$, $\NoConvThree$, $\NoConvFour$, $\NoConvFive$ events.
+  \item The SIAB pixels without a source improved in $\SibImpTwo/\EvTwo$, $\SibImpThree/\EvThree$, $\SibImpFour/\EvFour$ and
+        $\SibImpFive/\EvFive$ events, to a median rms of $\SibATwo$--$\SibAFive\ADC$, against a median noise of
+        $\SibNTwo$--$\SibNFive\ADC$.
+  \item The quadrant pixels improved on average, but were worse after the correction in $\QuaWorseTwo$, $\QuaWorseThree$,
+        $\QuaWorseFour$ and $\QuaWorseFive$ events (Section~\ref{sec:quad}). $K_Q$ removed this on 9 November.
+  \item $K$ is below one in most events and lowest when the sources carry the most light (Table~\ref{tab:light}).
+\end{itemize}
+
+\begin{table}[H]
+\centering\small
+\caption{Per $M$: $K$, the rms of the pixels before and after (median over events of the mean over the pixels), and
+the fit. ``Time at the scan edge'' = the event's flag \texttt{t\_at\_scan\_edge} \tool{fitNsource.h:\SrcFlags}.}
+\label{tab:results}
+\input{figures/tab_results.tex}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{The sources. Crosstalk-only: below $\theta$ once the other sources' crosstalk is removed. ``Time on a whole sample'':
+the fitted time is a multiple of $10\ns$. This happens when the best grid point is at the $\pm10\ns$ edge (no parabola step
+there, \tool{fitNsource.h:\SrcScanTwo}) or, rarely, when $\chi^2$ is not curved upward around it. Saturated sources have no
+fitted time and are left out of those rows.}
+\label{tab:sources}
+\input{figures/tab_sources.tex}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_K.pdf}
+\caption{(a) $K$ of every event, by $M$. (b) $K$ against the summed raw signal of the sources (a saturated source counts at
+its clipped height, so the sum stops near $\SumPEMax\ADC$); dashed: $K = 1$. Table~\ref{tab:light} gives the medians in
+bins.}
+\label{fig:K}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{All $M = 2$--$5$ events in bins of the sources' summed raw signal: $K$, the quadrant factor $K_Q$ (logged only on
+Friday), and the events whose quadrant rms is larger after the correction. From \texttt{index.txt} column 28, $\times g$.}
+\label{tab:light}
+\input{figures/tab_light.tex}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_secondaries.pdf}
+\caption{Every secondary: its raw signal against its signal once the other sources' crosstalk is removed. Below the dashed line
+($\theta = \ScanSecADC\ADC$) it is crosstalk-only.}
+\label{fig:sec}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_chi2.pdf}
+\caption{Joint fit against the single fits: weighted $\chi^2/\nu$ over the unsaturated sources' windows. Above the grey line
+the joint model (with the other sources' crosstalk) describes the sources' own samples worse than fitting each source alone.}
+\label{fig:chi2}
+\end{figure}
+
+%-----------------------------------------------------------------------------------------------------
+\subsection{The 9 November run: shift and quadrant factor}
+\label{sec:v4res}
+The same $\VEvAllBig$ events were corrected again with $\delta$ and $K_Q$ on (\texttt{pages\_v4}, code md5
+\texttt{79841f8b}).\src{\logl{logs/batch\_v4.log:1}. A first run, \texttt{pages\_v3}, is identical file by file,
+\logl{logs/batch\_v3\_report.txt:\LogVfour}.} Table~\ref{tab:v4results} compares it with Friday, and
+Figs.~\ref{fig:v4shift}--\ref{fig:v4kq} are the decision plots.
+\begin{itemize}
+  \item \textbf{The shift is rarely needed.} $\delta_S \ne 0$ in $\VdSnz$ of $\VEvAllBig$ events. Where it is chosen, $K_S$
+        changes little (Fig.~\ref{fig:v4shift}b) but $\chi^2$ drops a lot (a). The continuous best shift of $\Sset$ has a
+        median of $\VContSAll\ns$ (quartiles $\VContSlo$ to $\VContShi\ns$, Fig.~\ref{fig:v4shift}c): the offset is mostly a
+        fraction of a sample, which a whole-sample $\delta$ cannot follow. $\delta_Q \ne 0$ in $\VdQnz$ events, mostly
+        $\delta_Q = -1$ at $M = 2$. For $M = 2$ the quadrant's continuous shift piles up at the $-10\ns$ edge
+        (Fig.~\ref{fig:v4shift}d).
+  \item \textbf{$K_Q$ fixes the quadrant.} The median $K_Q$ is $\VKQmedTwo$, $\VKQmedThree$, $\VKQmedFour$ and $\VKQmedFive$
+        at $M = 2$--$5$, and it follows $K_S$ (Fig.~\ref{fig:v4kq}c). The quadrant is worse after the correction in
+        $\VQuaWorseAll$ events (Friday: $\FQuaWorseAll$) and better than on Friday in $\VQuaBetterAll$ of $\VEvAllBig$
+        (Fig.~\ref{fig:v4kq}d). Its median $\rho$ after drops from $\FQuaATwo$--$\FQuaAFive$ to $\VQuaATwo$--$\VQuaAFive\ADC$.
+  \item \textbf{The SIAB pixels are unchanged in the median} ($\VSibATwo$--$\VSibAFive\ADC$). $\VSibBetterAll$ of
+        $\VEvAllBig$ events are slightly better than on Friday and the others slightly worse. They still improve in every
+        event.
+  \item \textbf{Convergence:} the loop did not converge in $\VNoConvTwo$, $\VNoConvThree$, $\VNoConvFour$ and $\VNoConvFive$
+        events (Friday: $\FNoConvTwo$, $\FNoConvThree$, $\FNoConvFour$, $\FNoConvFive$). All the Friday ones are still in the
+        list, and three are new (Section~\ref{sec:issuesshift}).\src{\logl{logs/batch\_v3\_report.txt:\LogNoConvNew}.}
+\end{itemize}
+
+\begin{table}[H]
+\centering\small
+\caption{9 November (\texttt{pages\_v4}) against Friday (\texttt{pages}), per $M$; medians over events. Noise rows: the
+event's own mean $\sigma_i$ (the grey of Fig.~\ref{fig:rms}); in brackets, the noise profiles (Fig.~\ref{fig:v4prof}).}
+\label{tab:v4results}
+\input{figures/tab5_results.tex}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig5_shift.png}
+\caption{The shift. (a) For the events whose best $\delta_S \ne 0$: $\chi^2/\nu$ at $\delta = 0$ minus at the best $\delta$
+(Eq.~\ref{eq:Kdelta}); (b) $K_S$ at $\delta = 0$ against the $K_S$ used, same events; (c), (d) the continuous best shift
+of $\Sset$ and $\Qset$ (logged only; $\pm10\ns$ = the end of the scan).}
+\label{fig:v4shift}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig5_KQ.png}
+\caption{The quadrant factor. (a) $K_Q$ of every event; (b) against the sources' summed raw signal (dashed: $K_Q = 1$);
+(c) against $K_S$ (grey: $K_Q = K_S$); (d) the quadrant's $\rho$ after: 9 November ($\times K_Q$) against Friday
+($\times 1$), one point per event; below the grey line the event is better than on Friday.}
+\label{fig:v4kq}
+\end{figure}
+
+%-----------------------------------------------------------------------------------------------------
+\subsection{How close to the noise the corrected pixels get}
+\label{sec:rmsnoise}
+Figure~\ref{fig:rms} is the summary plot of the correction. For every event it shows the rms of the SIAB pixels without a
+source and of the quadrant pixels, before and after both runs, together with that event's own noise. Using the event's own
+noise means that before, after and noise all come from the same event.\src{\dec{60}{\DocDecChoices}.}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig5_rms_own.png}
+\caption{Per event, the mean rms $\rho$ of the SIAB pixels without a source (top, corrected with $s_i = K$) and of
+the 48 quadrant pixels (bottom), before (black), after on Friday (orange dashed; quadrant $\times 1$) and after on 9 November
+(magenta; quadrant $\times K_Q$). Grey: the same event's own noise, the mean $\sigma_i$ of the same pixels (rms of samples
+0--99 about their mean, Section~\ref{sec:v4noise}). Log scale. Fig.~\ref{fig:v4prof} is the same plot with the grey from the
+pooled noise profiles.}
+\label{fig:rms}
+\end{figure}
+
+Figure~\ref{fig:v4ratio} shows the ratio $\rho_{\rm after}/\bar\sigma_i$ per event, where 1 means ``down to the noise''. The
+median ratio is $\VRatQTwo$--$\VRatQFive$ on $\Qset$ (Friday $\FRatQTwo$--$\FRatQFive$) and $\VRatSTwo$--$\VRatSFive$ on $\Sset$
+(Friday $\FRatSTwo$--$\FRatSFive$).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig5_rho_over_noise.png}
+\caption{$\rho$ after divided by the event's own noise (mean $\sigma_i$ of the same pixels); 1 = noise. Dashed orange:
+Friday; magenta: 9 November.}
+\label{fig:v4ratio}
+\end{figure}
+
+\paragraph{Why not the noise profiles.} A grey histogram from the profiles was also made in two ways. In both, each pixel of the
+set gets 76 values per event (the samples in $-50$ to $+700\ns$), drawn either from its measured profile or from a Gaussian of
+width $\sigma_p$. Their rms about zero, averaged over the pixels, is one entry.\src{TRandom3 seed 20261110,
+\tool{MakeStep5Figures.C:\VSrcRhoNoise}.} The two versions differ little: median $\NzGS$ against $\NzGgS\ADC$ on $\Sset$, $\NzGQ$
+against $\NzGgQ\ADC$ on $\Qset$ (Fig.~\ref{fig:v4prof}; the Gaussian version is \texttt{figures/fig5\_rms\_gauss.png}). Both are
+on the wrong scale for most events, because $\sigma_p$ pools all nights. The median of the events' own mean $\sigma_i$ is
+$\VQuaNTwo\ADC$ at $M = 2$ and $\VQuaNThree$--$\VQuaNFive\ADC$ at $M = 3$--$5$ (Table~\ref{tab:v4results}, quadrant noise row).
+So at $M = 2$ the quadrant's $\rho$ after lies \emph{below} the grey profile histogram in $\VQuaBelowProfTwo$ of $\VEvTwo$
+events.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig5_rms.png}
+\caption{As Fig.~\ref{fig:rms}, with the grey histogram from the pixels' measured noise profiles instead of each event's own
+noise (not used: $\sigma_p$ pools all nights).}
+\label{fig:v4prof}
+\end{figure}
+
+\paragraph{Events with and without crosstalk-only secondaries.} Table~\ref{tab:v4split} splits the events by whether they have
+at least one crosstalk-only secondary (plots: \texttt{figures/fig5\_rms\_xo.png}, \texttt{fig5\_rms\_real.png}). At $M \ge 4$
+almost every event has one ($\VXoNFour$ of $\VEvFour$, $\VXoNFive$ of $\VEvFive$), so only $M = 2$ and $3$ can be compared.
+
+\begin{table}[H]
+\centering\small
+\caption{Events with at least one crosstalk-only secondary (below $\ScanSecADC\ADC$ once the others' crosstalk is removed)
+against events with none: counts and medians, 9 November; noise = the event's own mean $\sigma_i$.}
+\label{tab:v4split}
+\input{figures/tab5_split.tex}
+\end{table}
+
+%=====================================================================================================
+\section{Example events}
+\label{sec:examples}
+For each $M$ the example is the first event in time order whose secondaries are all real (none is crosstalk-only).
+Table~\ref{tab:examples} gives their numbers and Table~\ref{tab:rounds} the rounds of the mode-B loop, from a verbose
+re-run.\src{\logl{Writeup/logs/example\_events.log}.} Figures~\ref{fig:ex2}--\ref{fig:ex5quad} are their pages. The pages
+were made with the Friday method (no shift, quadrant $\times 1$), in ADC, drawn by the current code: the camera page ends
+with the corrected camera with the sources unmasked, and the source boxes show each source's value before and after the correction. The summaries
+these runs write are the Friday ones.\src{$\ExAdcSame$ of $\ExAdcAll$ equal Friday's $\times 24.1$, only the date differs
+(\path{Writeup/build/example_adc_check.txt}); \dec{74}{\DocDecRawPanel}.}
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{The example events (rms in ADC: before $\to$ after (noise); sources in ADC, SAT = saturated).}
+\label{tab:examples}
+\input{figures/tab_examples.tex}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{The mode-B loop of the example events: the factor on the other sources' crosstalk in the fit ($\kappa$) and
+the $K$ measured after it. The loop stops when they agree to $0.001$.}
+\label{tab:rounds}
+\input{figures/tab_rounds.tex}
+\end{table}
+
+\begin{figure}[p]
+\centering
+\makebox[\textwidth][c]{\includegraphics[width=1.18\textwidth]{figures/ex2_camera_before_after.png}}
+\caption{$M = 2$, event \texttt{\ExTwo}. From the left: the camera before the correction; after, on the before
+scale; after, on its own scale (in these three the sources are masked, off the colour scale); and, on the right, after the
+correction with the sources unmasked, every pixel on one colour scale up to the brightest pixel after the correction. Under
+each map, every channel's trace (in the right-hand panel, after the correction, the sources are on the scale). Grey: other quadrants; dark grey: same quadrant, not SIAB; purple: SIAB, no source;
+green: the sources. Red boxes: the sources, labelled with their largest signal in samples 230--250 in ADC, raw before the
+correction and without the other sources' crosstalk after it (SAT = saturated).}
+\label{fig:ex2}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\makebox[\textwidth][c]{\includegraphics[width=1.18\textwidth]{figures/ex3_camera_before_after.png}}
+\caption{$M = 3$, event \texttt{\ExThree}, as Fig.~\ref{fig:ex2}.}
+\label{fig:ex3}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\makebox[\textwidth][c]{\includegraphics[width=1.18\textwidth]{figures/ex4_camera_before_after.png}}
+\caption{$M = 4$, event \texttt{\ExFour}, as Fig.~\ref{fig:ex2}.}
+\label{fig:ex4}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\makebox[\textwidth][c]{\includegraphics[width=1.18\textwidth]{figures/ex5_camera_before_after.png}}
+\caption{$M = 5$, event \texttt{\ExFive}, as Fig.~\ref{fig:ex2}.}
+\label{fig:ex5}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{figures/ex5_fit.png}
+\caption{$M = 5$, event \texttt{\ExFive}: the joint fit, one panel per source. Black: data; red: joint model
+(Eq.~\ref{eq:model}); blue: own pulse $A_m T_{j_mj_m}$; green: the other sources' crosstalk $\times\kappa$; magenta: the
+source after the correction, data minus green (Eq.~\ref{eq:clean}); below: data minus model. Yellow: the fit window $W_m$.}
+\label{fig:ex5fit}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{figures/ex5_ksum_explained.png}
+\caption{$M = 5$, event \texttt{\ExFive}: how $K$ is found (Eq.~\ref{eq:K}). (a) the traces of $\Sset$ and their
+average $\bar Y$; (b) $\bar Y$, $\bar Z$ and $K\bar Z$; (c) the rms of $\bar Y - K\bar Z$ against $K$; (d) what is left
+for several $K$.}
+\label{fig:ex5K}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{figures/ex5_quadrant.png}
+\caption{$M = 5$, event \texttt{\ExFive}: the primary's whole quadrant, one panel per pixel in camera layout. Black:
+before; red dashed: what was subtracted; magenta: after. Red frames: sources; blue: SIAB without a source; black:
+quadrant (Friday method, $s_i = 1$). In this event $\ExQuaWorseFive$ of the $\ExQuaPixFive$ quadrant pixels are worse after the
+correction; the logged $K_Q$ is $\ExQuaKFive$.}
+\label{fig:ex5quad}
+\end{figure}
+
+%=====================================================================================================
+\section{What keeping a crosstalk-only secondary costs}
+\label{sec:v4err}
+\paragraph{The question.} Most secondaries are crosstalk only (Section~\ref{sec:issuesxo}), yet they are fitted as sources. A
+loop that removed them one at a time and refitted was tried on 9 November and then abandoned, so the result keeps every
+secondary.\src{\dec{42}{\DocDecIterTry} (the trial), \dec{54}{\DocDecNoDrop} (abandoned, code removed).} Its full run
+(\texttt{pages\_v3\_iter}) is kept only to answer one question: how much does keeping those secondaries change the result?
+
+\paragraph{Method.} In the comparison run a secondary was removed, one per round, when its corrected peak was within the range of
+the SIAB pixels without a source, and the event was fitted again. Both runs were repeated with a copy of the code that also
+writes every receiver's corrected trace, and both copies reproduce their runs exactly (Section~\ref{sec:checks}).\src{\tool{../errorstudy/dumpNsource.C:\VSrcDump},
+\dec{56}{\DocDecErrMethod}.} The comparison removed $\ErRemTot$ secondaries in $\ErEvChanged$ of the $\ErEvBoth$ events
+($\ErRemXO$ of them crosstalk-only by the $\ScanSecADC\ADC$ rule). For each of those events \texttt{ErrorStudy.C} compares,
+kept minus removed:
+\begin{itemize}
+  \item the amplitude and time of every source kept in both runs, and its corrected peak (largest corrected signal in samples
+        230--250, as in \texttt{camera\_pe.txt});
+  \item the largest and the rms difference of its corrected trace over $-50$ to $+700\ns$ after
+        $t_{\rm ref}$;\src{\tool{../errorstudy/ErrorStudy.C:\VSrcTrDelta}.}
+  \item $K_S$, $K_Q$, and $\rho$ of $\Sset$ (only pixels that are not sources in \emph{both}
+        runs)\src{\tool{../errorstudy/ErrorStudy.C:\VSrcCommon}.} and of $\Qset$.
+\end{itemize}
+Each difference is also compared with $\sigma_p$ of the pixel (or the mean $\sigma_p$ of the set).
+
+\paragraph{The criterion.} The corrected peaks with and without the secondaries must differ by less than $10\%$. It applies to
+the \emph{primaries}, since in the result no secondary is removed.\src{\dec{60}{\DocDecChoices}.} Table~\ref{tab:v4err} also
+gives all kept sources and those above a peak size, for information.\src{\dec{55}{\DocDecStepFive}.}
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Corrected peaks with the crosstalk-only secondaries kept (the result) against removed (comparison), for source pixels
+kept in both runs, in the $\ErEvChanged$ events where a secondary was removed. ``Peak'' = the comparison run's corrected peak;
+$\sigma_p$ = the pixel's noise-profile rms. Measured by \texttt{errorstudy/ErrorStudy.C}.}
+\label{tab:v4err}
+\input{figures/tab_error.tex}
+\end{table}
+
+\paragraph{Results.}
+\begin{itemize}
+  \item \textbf{The primaries pass.} $\ErPrimOverTen$ of $\ErPrimN$ differ by more than $10\%$; the largest difference is
+        $\ErPrimRelMax\%$ (P\ErPrimWorstPix{} of \texttt{\ErPrimWorst}: $\ErPrimWorstKept$ against
+        $\ErPrimWorstDropped\ADC$). Their amplitudes move by a median of $\ErPrimDAMed\%$ (largest $\ErPrimDAMax\%$) and their
+        times by a median of $\ErPrimDtMed\ns$ (largest $\ErPrimDtMax\ns$). In the $\ErPrimOneN$ events where the comparison
+        ends with the primary alone, that run does not correct it at all ($M = 1$); even there the largest difference is
+        $\ErPrimOneRelMax\%$.
+  \item \textbf{Kept secondaries (information only):} $\ErSecOverTen$ of $\ErSecN$ differ by more than $10\%$, mostly small ones.
+        Above $482\ADC$ it is $\ErSecFOverTen$ of $\ErSecFN$ (largest $\ErSecFRelMax\%$, P\ErSecWorstPix{} of
+        \texttt{\ErSecWorst}, $\ErSecWorstKept$ against $\ErSecWorstDropped\ADC$); above $2000\ADC$, $\ErSecTOverTen$ of
+        $\ErSecTN$. In units of the noise, $\ErSecOverThreeSig$ of the $\ErSecN$ differ by more than $3\sigma_p$.
+  \item \textbf{SIAB and quadrant:} $K_S$ changes by a median $|\Delta K_S| = \ErDKAbsMed$ (95\% below $\ErDKAbsNF$) and $K_Q$
+        by $\ErDKQAbsMed$ (95\% below $\ErDKQAbsNF$). $\rho$ of $\Sset$ changes by a median of $\ErDRSnAbsMed\,\sigma_p$ (95\%
+        below $\ErDRSnAbsNF\,\sigma_p$), and of $\Qset$ by $\ErDRQnAbsMed\,\sigma_p$. Keeping the secondaries makes $\rho$ of
+        $\Sset$ larger in $\ErRSpos$ of the $\ErEvChanged$ events.
+\end{itemize}
+Figures~\ref{fig:v4err1}--\ref{fig:v4errex} are pages of \texttt{errorstudy/ErrorStudy.pdf}, which also has the
+$\Delta K$, $\Delta\rho$ page and more examples.
+
+\begin{figure}[H]
+\centering
+\includegraphics[page=1,width=0.92\textwidth]{figures/ErrorStudy.pdf}
+\caption{Relative difference of the corrected peaks, kept against removed (\texttt{ErrorStudy.pdf} page 1).}
+\label{fig:v4err1}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[page=2,width=0.92\textwidth]{figures/ErrorStudy.pdf}
+\caption{$|\Delta\,\text{peak}|$ against the peak; grey: $10\%$; dashed: 1 and 3 times the median $\sigma_p$ (page 2).}
+\label{fig:v4err2}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[page=7,width=0.92\textwidth]{figures/ErrorStudy.pdf}
+\caption{The kept secondary above $482\ADC$ with the largest relative difference (page 7). With the secondaries kept (magenta)
+the event has five sources and a larger $K_S$, so more of the crosstalk-only neighbours' predicted crosstalk is subtracted from
+this pixel. Lower panel: kept minus removed; grey band $\pm\sigma_p$.}
+\label{fig:v4errex}
+\end{figure}
+
+%=====================================================================================================
+\section{What is not behaving, and ideas to improve the model}
+\label{sec:issues}
+The observations below are measured from the runs. The ideas are proposals; except for the two that were tried (the removal
+loop, Section~\ref{sec:v4err}, and $K_Q$, Section~\ref{sec:v4kq}), none has been tried.
+
+\subsection{Most secondaries are crosstalk only}
+\label{sec:issuesxo}
+On Friday $\SecXOPctTwo\%$, $\SecXOPctThree\%$, $\SecXOPctFour\%$ and $\SecXOPctFive\%$ of the secondaries at $M = 2$--$5$
+fell below $\theta$ once the other sources' crosstalk was removed (Fig.~\ref{fig:sec}); on 9 November there are $\VXoSecBig$
+of them, in $\VXoEvBig$ of the $\VEvAllBig$ events. A saturated or bright primary alone lifts its SIAB mates over
+$\ScanSecADC\ADC$ raw, so the raw cut turns crosstalk into ``sources''. They are then fitted with a primary pulse shape
+(Eq.~\ref{eq:model}) although they carry none. On Friday $\SecNegTwo$, $\SecNegThree$, $\SecNegFour$ and $\SecNegFive$ of them
+got $A_m < 0$, which makes the correction add negative crosstalk to their neighbours. The two-primary pools showed the same:
+$\RegSecXO$ of $\RegSec$ secondaries ($\RegSecXOPct\%$) were crosstalk only.\src{\logl{regression/regression.txt:\RegRThreeLine}.}
+What keeping them costs is measured in Section~\ref{sec:v4err}.
+
+\emph{Ideas.} (i) Choose candidates in steps, as the note suggests \note{Sec.~4, p.~3}: fit the primary, subtract its
+predicted crosstalk, and only then apply $\theta$ to what is left; repeat. (ii) Set $\theta$ from noise data
+\note{Sec.~4, p.~3}, i.e.\ from the spread of $y_i$ after the correction, not a fixed $\ScanSecADC\ADC$. (iii) Compare, per
+candidate, the $\chi^2$ of ``pulse plus crosstalk'' with ``crosstalk only'' and keep the pulse only if it clearly helps.
+(iv) Use the rise time. On 10 events per $M$ of the $241\ADC$ run, the raw traces of the sources were overlaid without any
+adjustment. The secondaries that run calls crosstalk-only reach half height 6--30\,ns after the primary, while the real ones
+reach it within $-2$ to $+10$\,ns. These are only 40 events, so this is a candidate rule, not applied; it needs a decision plot on
+all events first.\src{\dec{41}{\DocDecRise}; pages in \path{pages_10PE/rise_overlays/} (\path{README.txt}).} (Dropping
+sources with $A_m$ below a few noise units and refitting, as the note's ``inspect \dots{} then refit'' \note{Sec.~4, p.~3}
+suggests, was tried as the removal loop and abandoned.)
+
+\subsection{Fitted times at the edge of the scan}
+On Friday the event flag \texttt{t\_at\_scan\_edge} was set in $\EdgeEvTwo$, $\EdgeEvThree$, $\EdgeEvFour$ and $\EdgeEvFive$
+events. It is mostly the crosstalk-only secondaries ($\XoUEPctTwo$--$\XoUEPctFive\%$ of them end on a whole sample,
+Table~\ref{tab:sources}), whose ``pulse'' is ringing. But it also hits real secondaries, about one in ten: $\ReUETwo$ of
+$\ReUTwo$ at $M = 2$ and $\ReUEFive$ of $\ReUFive$ at $M = 5$. A time stuck at $\pm10\ns$ means that the best time was outside
+the scanned range, so that amplitude is probably biased. The range is centred on the source's own largest sample $k_m$ in
+samples 230--250, which the other sources' crosstalk can shift.
+
+\emph{Ideas.} Find $k_m$ after subtracting the primary's predicted crosstalk; centre the scan on the primary's time plus the
+expected delay; or widen the scan and flag sources still at the edge.
+
+\subsection{The joint fit is not always better than the single fits}
+On Friday its $\chi^2/\nu$ on the sources' own windows was larger than that of the single fits in $\ChiWorseTwo$
+($\ChiWorsePctTwo\%$), $\ChiWorseThree$, $\ChiWorseFour$ and $\ChiWorseFive$ events (Fig.~\ref{fig:chi2}), and in
+$\RealChiWorseTwo$ of the $\RealTwo$ two-source events whose secondary is real ($\RealChiWorsePctTwo\%$). In those events the
+predicted crosstalk into a source's window does not match the data, and the amplitude the correction uses may be biased in
+either direction. The fraction is high where the secondaries are real and low where they are crosstalk only. At $M = 2$ the
+joint fit is worse in $\RealChiWorsePctTwo\%$ of the events with a real secondary, but in only $\XoChiWorsePctTwo\%$
+($\XoChiWorseTwo$ of $\XoEvTwo$) of those with a crosstalk-only one, where the joint model explains that ``source'' as the
+primary's crosstalk. As $M$ grows, more events contain crosstalk-only secondaries, so the fraction falls. (A note of
+6 November said ``$\sim$37\,\% at every $M$''; that was wrong and is corrected in the decision
+log.\src{\tool{DECISIONS.md:\DocDecCorr}.})
+
+\emph{Ideas.} Run the note's injection test \note{Sec.~5, p.~3}: add known pulses (with measured noise) to real events and
+measure the bias of $A_m$ for the joint and the single fits. If the test shows a bias, let $\kappa$ differ per source pair,
+or fit the time shift of the cross terms.
+
+\subsection{$K$ is below one, and lowest when the light is high}
+\label{sec:issuesK}
+The median $K$ is $\LightKB$--$\LightKD$ for $2410$--$6025\ADC$ of summed source light, $\LightKE$ for $6025$--$7230\ADC$ and
+$\LightKF$ above $7230\ADC$ (Table~\ref{tab:light}, Fig.~\ref{fig:K}b); below $2410\ADC$ it is $\LightKA$. The note assumes that
+crosstalk is linear in the primary and that several sources add up \note{Sec.~1, p.~1}, and says both ``must be checked with
+data''. $K < 1$ says that the summed templates over-predict what the SIAB pixels see, and $K$ absorbs this as one number per
+event. Saturation alone does not explain the drop: the $4820$--$6025\ADC$ bin has the largest share of saturated primaries
+($\LightSatD$ of $\LightND$) and a median $K = \LightKD$. Below $2410\ADC$ the low $K$ comes from two-source events in which the
+templates over-predict by about a factor of two (Section~\ref{sec:quad}).
+
+\emph{Ideas.} Measure the additivity directly on the two-primary events (summed single-source templates against the data, by
+amplitude bin), like the note's ``compare templates from different amplitude ranges'' \note{Sec.~5, p.~3}. Then replace the
+single $K$ by a function of the summed light, or by templates that saturate with the SIAB's total signal.
+
+\subsection{The quadrant on Friday (solved by $K_Q$)}
+\label{sec:quad}
+On Friday the quadrant pixels were corrected with $s_i = 1$, the note's Eq.~(6) as written \note{eq.~(6), p.~3}, although
+the same over-prediction shows there: the logged $K_Q$ follows $K$ (Table~\ref{tab:light}). This had two consequences, which led
+to $K_Q$ (Section~\ref{sec:v4kq}):
+\begin{itemize}
+  \item \textbf{Worse after the correction} in $\QWAll$ events. $\LowQW$ of them have less than $2410\ADC$ of summed source
+        light ($\LowQWTwo$ with $M = 2$). In those the quadrant shows little crosstalk before the correction (median rms
+        $\LowQWqB\ADC$, noise $\LowQWqN\ADC$), and both $K$ ($\LowQWK$) and $K_Q$ ($\LowQWKQ$) say the templates predict
+        about twice the crosstalk that is there. The SIAB pixels were scaled down by $K$, but the quadrant got the full
+        prediction. With the logged $K_Q$ their median quadrant rms would have been $\LowQWqAK\ADC$ instead of
+        $\LowQWqA\ADC$.
+  \item \textbf{Improved, but less than it could be,} at high light: for the $\HighN$ events at $\ge 6025\ADC$ the quadrant
+        rms went $\HighqB \to \HighqA\ADC$ (noise $\HighqN\ADC$); with the logged $K_Q$ it would have been $\HighqAK\ADC$.
+        Fig.~\ref{fig:ex5quad} shows one such event: the subtracted ringing is larger than the measured one.
+\end{itemize}
+Section~\ref{sec:v4res} shows the result of applying $K_Q$.
+
+\subsection{The shift: offsets smaller than a sample, and loops that do not settle}
+\label{sec:issuesshift}
+\begin{itemize}
+  \item \textbf{Sub-sample offsets.} The continuous best shift is mostly a fraction of a sample (Fig.~\ref{fig:v4shift}c),
+        which a whole-sample $\delta$ cannot remove. In one of the six examples checked before the run
+        (\texttt{20241012\_111030\_0000\_E51}) a spike in the first lobe is left even with
+        $\delta_S = +1$.\src{\dec{48}{\DocDecShiftEx}, \dec{49}{\DocDecShiftOK}; examples in \path{examples_shift/}.}
+  \item \textbf{Non-convergence.} The three events that newly fail to converge on 9 November were run again with the verbose
+        log. All three are cycles of $\delta_S$, not drifts. In \texttt{20250326\_041730\_0000\_E31} ($M = 2$) and
+        \texttt{20251109\_033054\_0000\_E23} ($M = 3$) $\delta_S$ alternates $+1, 0, +1, 0, \dots$ and $K_S$ with it (E31:
+        $0.832 \leftrightarrow 0.682$); \texttt{20250826\_075748\_0000\_E20} ($M = 5$) repeats a five-round cycle. The stop
+        rule needs $\delta_S$ unchanged, but $\delta_S$ changes the fit's cross terms, which change $K_S$ and so the best
+        $\delta$.\src{\logl{errorstudy/nonconv/summary.txt}, \dec{59}{\DocDecNonConv}.}
+\end{itemize}
+\emph{Ideas.} Fix $\delta_S$ after the first round, or keep the round of the cycle with the lowest $\chi^2$. For the
+sub-sample offsets: a continuous delay (already logged) or a time shift fitted per source pair.
+
+\subsection{Flat corrected traces}
+\label{sec:issuesflat}
+A pixel whose $\rho$ after is below half its own $\sigma_i$ occurs $\VFlatPix$ times among $\VFlatAll$ corrected pixels
+($\VFlatPct\%$, in $\VFlatEv$ events; Friday $\FFlatPix$), $\VFlatQuad$ of them in the quadrant.\src{\logl{errorstudy/flat\_traces.txt}.}
+Only one event has both its SIAB and its quadrant below $0.3\,\sigma_i$: \texttt{20241023\_045012\_0000\_E214}, on Friday and
+now. Its joint $\chi^2/\nu$ is 0.012, and its saturated primary P42 uses the floor-run-3 template, which has only 10 build
+events (\texttt{../library/CrosstalkTemplates\_v1.root}, tree \texttt{sources}, \texttt{sat\_build\_per\_run}). That the template
+reproduces this event's own noise suggests that E214 is one of those build events; this is not checked yet.
+
+\subsection{Smaller items}
+\begin{itemize}
+  \item The scan's caps keep the first events of each night in file order (Section~\ref{sec:scan}), so rates per $M$ must come
+        from \texttt{candidates.txt}, not from the stored sample.
+  \item Only the primary's SIAB is searched for sources (criterion (b) rejects events with bright pixels elsewhere). Real
+        images have sources in several SIABs and quadrants, and their crosstalk into each other is not handled here.
+  \item With $\theta = \ScanSecADC\ADC$ raw, a saturated primary can make most of its SIAB ``sources'', leaving fewer than 4
+        pixels for $K$; then $K$ is not applied.\src{\tool{DECISIONS.md:\DocDecNoK}.} This did not happen for $M \le 5$ ($K$
+        was measured in every event, Table~\ref{tab:results}), but it does in the larger-$M$ events of the later runs that
+        night.
+\end{itemize}
+
+\subsection{Decisions still open}
+\begin{itemize}
+  \item The $\ScanSecADC\ADC$ raw secondary cut is to be rethought (Section~\ref{sec:issuesxo}).
+  \item How to stop the $\delta_S$ cycles (Section~\ref{sec:issuesshift}).
+  \item Whether to redraw the camera pages of \texttt{pages\_v4} with the before/after source labels
+        (Section~\ref{sec:recorded}).
+  \item Whether to delete \texttt{pages\_v3/}, which is identical to \texttt{pages\_v4/}, and the error study's re-run
+        folders.\src{\tool{../STATUS.md}.}
+\end{itemize}
+
+%=====================================================================================================
+\section{Files and how to rebuild}
+\label{sec:files}
+\begin{table}[H]
+\centering\small
+\caption{Files (paths relative to \texttt{\textasciitilde/crosstalkremoval/multiprimary/}). md5 from
+\texttt{Writeup/build/md5.txt}.}
+\label{tab:files}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.47\textwidth} >{\raggedright\arraybackslash}p{0.46\textwidth}}
+\toprule
+file & role \\
+\midrule
+\texttt{scan\_all/build/scanNsource.C} & the scan as it ran (md5 \texttt{f7bdac07\dots}) \\
+\texttt{pages/work/applytemplatesNsource.C} & the Friday correction as it ran (md5 \texttt{58b93cc8\dots}) \\
+\texttt{pages/work/fitNsource.h} & the Friday joint fit (md5 \texttt{0cc2a545\dots}) \\
+\texttt{pages/work/fit2primary.h} & constants, $t_{1/2}$ (md5 \texttt{b927d02e\dots}) \\
+\texttt{../library/CrosstalkTemplates\_v1.root} & the templates (md5 \texttt{825e72ce\dots}) \\
+\texttt{../library/CrosstalkTemplates.h} & their reader \\
+\texttt{pages/primary}$M$\texttt{/index.txt} and \texttt{event\_*/} & the Friday results, one row and one folder per event \\
+\texttt{pages\_v4/work/applytemplatesNsource.C}, \texttt{fitNsource.h} & the 9 November code as it ran (md5 \texttt{79841f8b\dots}, \texttt{1883d3f5\dots}) \\
+\texttt{pages\_v4/primary}$M$\texttt{/} & the 9 November results, one row and one folder per event \\
+\texttt{noise/noiseprofile.C}, \texttt{NoiseProfiles.pdf}, \texttt{noise\_table.txt} & the noise profiles \\
+\texttt{errorstudy/dumpNsource.C}, \texttt{run\_dump.sh}, \texttt{check\_dump.sh} & the re-runs with the trace dump \\
+\texttt{errorstudy/ErrorStudy.C}, \texttt{run\_errorstudy.sh} & the error study $\to$ \texttt{error\_*.txt}, \texttt{ErrorStudy.pdf} \\
+\texttt{CHECKLIST.md}, \texttt{DECISIONS.md} & the steps and every choice made \\
+\texttt{Writeup/make\_writeup.sh}, \texttt{MakeWriteupFigures.C}, \texttt{MakeStep5Figures.C} & this note: numbers, tables, figures \\
+\texttt{Writeup/ModeDiagram.C}, \texttt{ModeDiagram\_tikz.tex} & mode A and mode B on the example events: Fig.~\ref{fig:modes}, Appendix~\ref{app:modeA} \\
+\texttt{Writeup/ModeDiagram\_standalone.tex} $\to$ \texttt{ModeDiagram.pdf}, \texttt{.png} & Fig.~\ref{fig:modes} alone (for e-mail or slides) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Rebuilding this note.} \texttt{cd \textasciitilde/crosstalkremoval/multiprimary/Writeup \&\& ./make\_writeup.sh}
+(about 3 minutes; it needs a Kerberos ticket because the ROOT container is on \path{/projects}). \texttt{--numbers} skips the
+example and regression re-runs, and \texttt{--pdf-only} runs LaTeX only. The error study is not re-run by it
+(\texttt{errorstudy/run\_dump.sh}, \texttt{check\_dump.sh}, \texttt{run\_errorstudy.sh}).
+
+\paragraph{Rerunning the correction.} \texttt{./run\_pages.sh} in \path{multiprimary/} (defaults: $M = 1$--$5$,
+\texttt{scan\_all}, secondary cut 20 in the code, i.e.\ $\ScanSecADC\ADC$). The shift and $K_Q$ are on by default; set
+\texttt{MP\_XSHIFT=0 MP\_QUADK=0} for the Friday method.
+
+\paragraph{Protection of old results.} Before the 9 November changes, the scripts, file lists, write-up and six sample event
+folders were copied to
+\path{/projects/cos-lab-aotte6/cos-4a17118/Trinity/TrinityDemonstrator/DataAnalysis/crosstalk/backups/20261109_before_shift/}
+(md5-checked, \path{README.txt} there). \texttt{run\_pages.sh} now refuses to write into \texttt{pages/}, \texttt{pages\_10PE/},
+\texttt{pages\_10PE\_iter/} or any folder that already has a \texttt{DONE} file, and the md5 sums of the old merged PDFs are
+checked after every step (\path{logs/protected_md5_20261109.txt}).
+
+\paragraph{Page history.} On 8 November, after the Friday run, the page folders were redrawn by running the same fit again: a
+quadrant page per event, thinner trace lines, PDF line widths that match the PNGs, closer dashes on the quadrant page and the
+after-correction curve on every fit panel.\src{\tool{DECISIONS.md:\DocDecQuadPage}, \tool{DECISIONS.md:\DocDecLines},
+\tool{DECISIONS.md:\DocDecPdfLines}, \tool{DECISIONS.md:\DocDecDash}, \tool{DECISIONS.md:\DocDecAfterFit}.} The result files
+(\texttt{summary.txt}, \texttt{camera\_pe.txt}, \texttt{index.txt}) are still the Friday ones. The fit is deterministic, so
+re-running gives the same numbers (Section~\ref{sec:checks}).
+
+%=====================================================================================================
+\appendix
+\section{Mode A, the mode not used: how it is calculated}
+\label{app:modeA}
+Mode A is how the SIAB factor $K$ was first applied on the two-primary events of 6 November 2026: $K$ on the SIAB
+pixels without a source, and the primaries' fit at $\kappa = 1$ (\path{../twoprimary/applied2primary_sumfit/}).\src{\tool{../twoprimary/CHECKLIST.md:\DocModeAB}.}
+Mode B was added the same evening as a second option and chosen in its place.\src{\tool{../twoprimary/CHECKLIST.md:\DocModeB}.}
+Mode A is still in the code: \texttt{applytemplatesNsource.C} with \texttt{XKFIT} = 0, its seventh
+argument.\src{\tool{applytemplatesNsource.C:\SrcApplySig}.} Everything up to the joint fit is the same in both modes: the
+baseline, the sources, the single fits (Section~\ref{sec:procedure}), the template library, and the normal equations, time
+scans and sweeps of the joint fit (Section~\ref{sec:joint}). The only difference is the factor $\kappa$ on the other sources'
+crosstalk, in the fit and in the sources' own correction. Figure~\ref{fig:modes} shows both modes side by side.
+
+\subsection{The steps}
+\begin{enumerate}
+  \item \textbf{One joint fit with $\kappa = 1$.} Eqs.~(\ref{eq:model})--(\ref{eq:chi2}) with $\kappa = 1$:
+        \begin{equation}
+        y^{\rm model}_{j_m}(t_n) = A_m\,T_{j_mj_m}(t_n - t_m) + \sum_{m' \ne m} X_{j_m j_{m'}}(t_n - t_{m'};\, A_{m'}),
+        \qquad n \in W_m,\ m \in \Uset ,
+        \label{eq:modelA}
+        \end{equation}
+        which is the note's Eq.~(5) as written \note{eq.~(5), p.~3}, fitted on the sources' own windows only (as in
+        mode B, Section~\ref{sec:joint}). In the code this is \texttt{fitN::FitSources(lib, raw, init, true, 1.0, 0)}, the
+        first line of the loop; its argument \texttt{xs} = 1.0 is $\kappa$.\src{\tool{applytemplatesNsource.C:\SrcApplyLoop},
+        \tool{fitNsource.h:\SrcXscale}.}
+  \item \textbf{$K$ once.} The predicted crosstalk $z_i$ of this fit gives $\bar Z$ on the SIAB pixels without a source,
+        and Eq.~(\ref{eq:K}) gives
+        \begin{equation}
+        K_A = \frac{\sum_n \bar Y(t_n)\, \bar Z_{\kappa=1}(t_n)}{\sum_n \bar Z_{\kappa=1}(t_n)^2}
+        \label{eq:KA}
+        \end{equation}
+        over the same $-50$ to $+700\ns$, where $\bar Z_{\kappa=1}$ is $\bar Z$ computed from the amplitudes and times of the
+        $\kappa = 1$ fit.\src{\tool{applytemplatesNsource.C:\SrcApplyK}.}
+  \item \textbf{No loop.} The loop runs only if \texttt{XKFIT} is set; with \texttt{XKFIT} = 0 the event counts as converged
+        after one round.\src{\tool{applytemplatesNsource.C:\SrcApplyRound}, \tool{applytemplatesNsource.C:\SrcApplyConv}.}
+        $K_A$ is never fed back into the fit.
+  \item \textbf{The correction}, Eq.~(\ref{eq:clean}) with
+        \begin{equation}
+        s_i = \begin{cases} K_A & i \in \Sset \\ 1 & i \text{ a source} \\ 1 & i \in \Qset \end{cases}
+        \qquad\text{(mode B: } K,\ \kappa,\ 1\text{)} .
+        \label{eq:cleanA}
+        \end{equation}
+        The SIAB pixels get $K_A$ by the same line of code as in mode B, and the sources get the fit's factor, which is 1 in
+        mode A.\src{\tool{applytemplatesNsource.C:\SrcApplyScMates}, \tool{applytemplatesNsource.C:\SrcApplyScSrc}.} For the
+        sources and the quadrant this is the note's Eq.~(6) exactly \note{eq.~(6), p.~3}. A secondary's ``signal without the
+        other sources' crosstalk'' (Section~\ref{sec:recorded}) is then $\max_{230\le n\le250}[y_{j_m}(t_n) - z_{j_m}(t_n)]$.
+\end{enumerate}
+In short:
+\begin{align*}
+\text{mode A:}&\quad \kappa = 1 \;\to\; \text{fit} \;\to\; K_A \;\to\; \text{correct with } (K_A,\, 1,\, 1),\\
+\text{mode B:}&\quad \kappa^{(1)} = 1 \;\to\; \text{fit} \;\to\; K^{(1)} = K_A \;\to\; \kappa^{(2)} = K^{(1)} \;\to\; \text{fit}
+\;\to\; K^{(2)} \;\to\; \dots\\
+&\quad \dots \;\to\; K^{(R)},\ |K^{(R)} - \kappa^{(R)}| < 0.001 \;\to\; \text{correct with } (K^{(R)},\, \kappa^{(R)},\, 1),
+\end{align*}
+where the brackets give $s_i$ on $\Sset$, on the sources and on $\Qset$. The first round of mode B is the mode-A fit: its
+$K^{(1)}$ and its amplitudes equal mode A's in $\MdNRoundOneSame$ of the $\MdNEv$ example events.
+
+\subsection{Worked example}
+Event \texttt{\MdEvent} (Fig.~\ref{fig:modes}) has the sources P\MdPrimPix{} (raw \MdPrimRaw\,ADC) and P\MdSecPix{} (raw
+\MdSecRaw\,ADC), $\MdNSiab$ SIAB pixels without a source and $\MdNQuad$ quadrant pixels.
+\begin{enumerate}
+  \item The $\kappa = 1$ fit gives $A_1 = \MdAoneA\ADC$ at $t_1 = \MdToneA\ns$ and $A_2 = \MdAtwoA\ADC$ at
+        $t_2 = \MdTtwoA\ns$ (times after P\MdPrimPix's peak sample), with a joint $\chi^2/\nu = \MdChiA$. The single fits give
+        $\MdAoneS$ and $\MdAtwoS\ADC$ with $\chi^2/\nu = \MdChiS$.
+  \item On the $\MdNSiab$ SIAB pixels without a source, Eq.~(\ref{eq:KA}) gives $K_A = \MdKA$.
+  \item The SIAB pixels are corrected with $K_A$: their mean rms goes $\MdSibBefore \to \MdSibA\ADC$ (noise
+        $\MdSibNoise\ADC$). The sources lose the other's full predicted crosstalk: after it, P\MdPrimPix{} peaks at
+        $\MdPeOneA\ADC$ and P\MdSecPix{} at $\MdPeTwoA\ADC$. The quadrant is corrected with factor 1:
+        $\MdQuaBefore \to \MdQuaA\ADC$.
+\end{enumerate}
+Mode B on the same event: \MdRoundList. The fit with $\kappa = \MdKappaB$ gives $A_1 = \MdAoneB$ and $A_2 = \MdAtwoB\ADC$, with
+$\chi^2/\nu = \MdChiB$. After the correction the SIAB rms is $\MdSibB\ADC$, the sources peak at $\MdPeOneB$ and $\MdPeTwoB\ADC$,
+and the quadrant rms is $\MdQuaB\ADC$.
+
+\subsection{The two modes on the four example events}
+Table~\ref{tab:modes} gives both modes on the four example events of Section~\ref{sec:examples}, recomputed by
+\path{Writeup/ModeDiagram.C} with the Friday code. Its printed results are the same as those of
+\texttt{applytemplatesNsource.C} with \texttt{XKFIT} = 0 (\path{Writeup/logs/example_events_modeA.log}: \MdCheckA) and
+with \texttt{XKFIT} = 1 (\path{Writeup/logs/example_events.log}: \MdCheckB). On these $\MdNEv$ events:
+\begin{itemize}
+  \item the joint $\chi^2/\nu$ is lower in mode B in $\MdNChiLowerB$ of $\MdNEv$;
+  \item the mode-B amplitude lies between the mode-A amplitude and the single fit for $\MdNBetween$ of the $\MdNSrcU$
+        unsaturated sources: with less of the other sources' crosstalk in the model, more of each source's signal is its
+        own pulse;
+  \item the SIAB pixels without a source end with a lower mean rms in mode B in $\MdNSibLowerB$ of $\MdNEv$;
+  \item the quadrant ends with a \emph{higher} mean rms in mode B in $\MdNQuaHigherB$ of $\MdNEv$. A likely reason, not
+        tested: the quadrant templates are linear in the amplitudes (case~2, Eq.~\ref{eq:X}) and are applied $\times 1$ in both
+        modes, so the larger mode-B amplitudes add more of the over-prediction seen in Section~\ref{sec:quad}.
+\end{itemize}
+Mode B was chosen on the two-primary events, where the joint $\chi^2/\nu$ went $\MdTwoPChiASix \to \MdTwoPChiBSix$ (single
+fits $\MdTwoPChiSSix$) on event 0036 and $\MdTwoPChiAOne \to \MdTwoPChiBOne$ (single fits $\MdTwoPChiSOne$) on event
+0031.\src{\tool{../twoprimary/CHECKLIST.md:\DocModeCompare},
+\logl{../twoprimary/compare\_modes/P116\_P117/compare\_summary.txt:\MdTwoPLineASix}.}
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Mode A and mode B on the example events (\texttt{Writeup/ModeDiagram.C}). $\kappa$: the factor on the other sources'
+crosstalk in the fit and in the sources' correction; rms in ADC, the mean over the pixels from $-50$ to $+700\ns$. Under each
+event, per source: pixel, $A_m$ in ADC in mode A\,/\,B (single fit), then its signal without the other sources' crosstalk in
+mode A\,/\,B (SAT = saturated, no amplitude).}
+\label{tab:modes}
+\input{figures/tab_modes.tex}
+\end{table}
+
+\subsection{How to run mode A}
+The seventh argument of \texttt{applytemplatesNsource.C} is \texttt{XKFIT}:
+\begin{verbatim}
+root -l -b -q '.x applytemplatesNsource.C+("files.txt", "events.txt",
+     "out/primary%d", 0, 1, "../library/CrosstalkTemplates_v1.root", 0)'
+\end{verbatim}
+(arguments: file list, event list, output folder, pages, verbose, library, \texttt{XKFIT}). Step~3b of
+\texttt{make\_writeup.sh} runs it this way on the example events. For two primaries the same switch is the tenth
+argument of \path{../twoprimary/run_apply2primary.sh} (0 = mode A, default output \path{applied2primary_sumfit/}).
+
+%=====================================================================================================
+\begin{thebibliography}{9}
+\addcontentsline{toc}{section}{References}
+\bibitem{XT}
+Trinity Demonstrator analysis note, ``Measuring and removing electronic crosstalk. Trinity Demonstrator: calibration
+with single-pixel muons'', Implementation concept v2.1, November 3, 2026, 4 pages. File
+\path{~/crosstalkremoval/trinity_crosstalk_implementation-2.pdf}, md5 \texttt{644bfa4d06cd9e7a5bf71afe56e37658}.
+\end{thebibliography}
+
+\end{document}

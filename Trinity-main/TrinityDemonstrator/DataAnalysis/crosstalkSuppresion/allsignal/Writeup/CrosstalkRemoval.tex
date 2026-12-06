@@ -1,0 +1,1311 @@
+\documentclass[11pt]{article}
+
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\usepackage{xspace}
+
+% every number, setting and code line of this note: figures/fc_numbers.tex (make_numbers.sh); none is typed by hand
+\input{figures/fc_numbers.tex}
+
+\captionsetup{font=small, labelfont=bf}
+\setlist{itemsep=2pt, topsep=4pt}
+\setlength{\emergencystretch}{8em}
+\renewcommand{\UrlBreaks}{\do\/\do\_\do\-\do\.\do\:}
+\Urlmuskip=0mu plus 0.1mu
+
+\newcommand{\ns}{\ensuremath{\,\mathrm{ns}}\xspace}
+\newcommand{\ADC}{\ensuremath{\,\mathrm{ADC}}\xspace}
+% Sources. \tool{file:line} = a line of code, of a log or of a record; a line break is allowed after the colon.
+\def\toolsplit#1:#2\relax{#1\ifx\relax#2\relax\else:\allowbreak\toolstrip#2\fi}
+\def\toolstrip#1:{#1}
+\newcommand{\tool}[1]{\textsf{[}\texttt{\toolsplit#1:\relax}\textsf{]}}
+% decision n of ../multiprimary/DECISIONS.md, with its line (found by make_numbers.sh)
+\newcommand{\dec}[1]{\textsf{[}decision~#1, \texttt{DECISIONS.md:\csname DecL#1\endcsname}\textsf{]}}
+% the body keeps its sources in footnotes, so that it reads cleanly
+\newcommand{\src}[1]{\footnote{#1}}
+\newcommand{\XRh}{CrosstalkRemoval.h}
+\newcommand{\note}[1]{\cite[#1]{XT}}
+
+\title{Removing crosstalk with a signal in every pixel}
+\author{Trinity Demonstrator analysis --- \texttt{DataAnalysis/crosstalkSuppresion/allsignal}}
+\date{4 December 2026}
+
+\begin{document}
+\begin{center}
+{\LARGE Removing crosstalk with a signal in every pixel\par}\vspace{4pt}
+{\large The method used since 14 November 2026, its results on $\RsAllEv$ cosmic and $\RsHlEv$ flasher events, and the corrected data files\par}\vspace{6pt}
+Trinity Demonstrator analysis --- \texttt{DataAnalysis/crosstalkSuppresion/allsignal}\\ 4 December 2026
+\end{center}
+\thispagestyle{empty}
+
+\noindent
+This note explains how electronic crosstalk is removed from the camera traces today, for anyone new to it. It covers the
+idea and the procedure (Sections~\ref{sec:overview}--\ref{sec:method}), how it was checked (Section~\ref{sec:checks}), what it
+gives on cosmic and flasher events (Sections~\ref{sec:results}--\ref{sec:flashes}), the step that writes corrected data files
+(Section~\ref{sec:cd}) and what is still open (Section~\ref{sec:open}). The earlier method, described in the note of
+13 November~\cite{MS}, is summarised in Section~\ref{sec:history}. Figure~\ref{fig:flow} shows the whole procedure on one page.
+Values are in ADC unless stated. Footnotes give the code line, log or decision record behind each statement.
+
+\subsection*{What changed since the note of 25 November 2026}
+Corrections only: the method and the results are unchanged. The text now says what CorrectedData does today and where the code
+and this note live.
+\begin{itemize}[itemsep=1pt, topsep=2pt, leftmargin=1.2em]\small
+  \item 41.5\,V entries are corrected too, since 27 November; the open item on 41.5\,V data is closed. An entry at
+        $\FdAlsoV$\,V counts as 44.0\,V, and an entry at $\FdBadV$\,V is bad and not corrected (Sections~\ref{sec:cdnow},
+        \ref{sec:open415}).
+  \item \texttt{HLED} entries: in a file without \texttt{Test} entries (the camera's warm-up) they are skipped and marked bad;
+        below the flash cut, one with a pixel at or above $\FdLitADC\ADC$ is a shower and is corrected. Dim flashes, and
+        nights whose flasher did not work, have their own rules (Section~\ref{sec:cdnow}).
+  \item A merged file that cannot be read is skipped, not failed. CorrectedData can also apply the flasher factor and the
+        gain itself (Section~\ref{sec:cd}).
+  \item Templates for primaries from $\WkADC$ to $\SetPrimADC\ADC$ exist, but they are not used: why, and how to switch them on
+        (Section~\ref{sec:weak}). The model file has a new md5 for this switch; with the switch off it gives the same
+        traces as before (Section~\ref{sec:runs}).
+  \item The code and this note moved to \path{DataAnalysis/crosstalkSuppresion/} on Cedar and to GitHub; paths, the decision
+        records (up to entry 130) and Section~\ref{sec:files} are updated (Section~\ref{sec:howto}). The open items are
+        updated (Section~\ref{sec:open}).
+\end{itemize}
+
+\subsection*{What changed since the note of 24 November 2026}
+\begin{itemize}[itemsep=1pt, topsep=2pt, leftmargin=1.2em]\small
+  \item 41.5\,V data: the method was developed and tested on 44.0\,V data and will also be applied to the 41.5\,V data. The note
+        no longer reads as if only 44.0\,V data could be corrected. For now CorrectedData corrects 44.0\,V entries by default,
+        and one switch corrects the 41.5\,V entries the same way (Sections~\ref{sec:cdnow} and \ref{sec:open415}).
+  \item The trigger fallback can be switched off. It is kept because it is faster; the quality is the same without it
+        (Section~\ref{sec:trig}).
+  \item The note says where the template suggestions are written and where the template files are (Section~\ref{sec:sat}).
+        The section on the first samples of a trace is short and says plainly that no correction is made for them
+        (Section~\ref{sec:edge}).
+  \item Estimated run times for the 44.0\,V data, in hours, on OSPool and on Phoenix (inferno and embers), for one week,
+        October 2024 to December 2025, and all data (Section~\ref{sec:cdtime}).
+\end{itemize}
+
+\subsection*{What changed since the note of 23 November 2026}
+\begin{itemize}[itemsep=1pt, topsep=2pt, leftmargin=1.2em]\small
+  \item The text on events without primaries is clearer: with no primary anywhere in the camera neither the SIAB nor the
+        quadrant correction is made, and a SIAB without primaries is still corrected for its quadrant's crosstalk when
+        another SIAB of the quadrant has primaries (Section~\ref{sec:prim}). The method is unchanged.
+\end{itemize}
+
+\subsection*{What changed since the note of 20 November 2026}
+\begin{itemize}[itemsep=1pt, topsep=2pt, leftmargin=1.2em]\small
+  \item A fit whose $K$ and $\delta$ swing between two values round after round now stops once the swing repeats (the
+        ``2-cycle stop'') and keeps the better of the two rounds. Every stop seen in tests was such a swing. On most events
+        the effect is of order 1\,\%; it only really changes the longest-running events (Section~\ref{sec:fit}).
+  \item Missing saturated templates are never built automatically. The output keeps a flag for every fallback, and after a
+        run a script suggests the template, with the steps to build it, once $\SgMin$ new events want it. Five or more
+        samples at the floor count as four, also when a template is built (Section~\ref{sec:sat}).
+  \item CorrectedData (Section~\ref{sec:cd}): flasher events are not corrected; for now only 44.0\,V entries are (41.5\,V follows), with flashes found
+        against the night's own flash level; entries with a bad camera configuration are marked and dead pixels set to zero;
+        there is no time limit; it now runs the current model; a whole test night was corrected on HTCondor.
+  \item The open questions are updated (Section~\ref{sec:open}); the flowchart shows the 2-cycle stop.
+\end{itemize}
+
+\subsection*{What changed since the note of 18 November 2026}
+\begin{itemize}[itemsep=1pt, topsep=2pt, leftmargin=1.2em]\small
+  \item A saturated primary whose template is missing for its number of samples at the ADC floor now uses the next shorter
+        template its pixel has (4, then 3, then 2, then 1); five or more samples at the floor, for which no template exists,
+        start at 4. Before, no crosstalk was predicted from such a primary and nothing was subtracted around it. Every case is
+        logged, so that a missing template can be built once enough events have come in (Section~\ref{sec:sat}).
+  \item The SIABs that had ``no pixels to measure $K_S$ on'' with a single primary were this case: the primary was saturated and
+        its template missing. With the fallback, $K_S$ is fitted on the 15 other pixels of the SIAB (Section~\ref{sec:sat}).
+  \item A template is built today from as few as one event; most of the 4-sample templates rest on fewer than
+        $\SfLowStat$ events (Section~\ref{sec:sat}). How many events a new template needs is open (Section~\ref{sec:opensat}).
+  \item No pedestal range: a pixel is used whatever its pedestal, if it is not flat (Section~\ref{sec:pix}).
+  \item In a quadrant with several SIABs with primaries, the provisional $K_Q$ is now measured on every other pixel of the
+        quadrant, and the later SIABs' primaries are chosen again on the cleaned traces (Section~\ref{sec:order}). This closes
+        the provisional $K_Q = 1$ problem (Section~\ref{sec:openprov}).
+  \item The flowchart (Fig.~\ref{fig:flow}) shows these three changes.
+  \item The results in Sections~\ref{sec:checks}--\ref{sec:cd} were made before these changes, with the model of
+        15 November.
+\end{itemize}
+
+\subsection*{What changed since the draft of 17 November 2026}
+\begin{itemize}[itemsep=1pt, topsep=2pt, leftmargin=1.2em]\small
+  \item The quadrant step (Section~\ref{sec:quad}) now writes out its model, eqs.~(\ref{eq:quad})--(\ref{eq:ZQ}), and the
+        quadrant crosstalk a pixel receives, $y^Q_i(n)$ in eq.~(\ref{eq:yQ}), with where to find its inputs for an event and
+        how to evaluate it from the template library.
+\end{itemize}
+
+\subsection*{What changed since the note of 13 November 2026}
+\begin{itemize}[itemsep=1pt, topsep=2pt, leftmargin=1.2em]\small
+  \item After the PI's review of the 13 November note, the primaries (the bright pixels whose crosstalk is removed) are chosen
+        by amplitude alone, starting in the SIAB whose cell fired the hardware trigger; a primary no longer has to touch
+        another one (Sections~\ref{sec:trig}--\ref{sec:prim}).
+  \item Every pixel now has its own signal in the fit, and the crosstalk factor $K$ is one parameter fitted jointly over all
+        pixels of the SIAB; before, $K$ was an average over pixels assumed to hold crosstalk only (Section~\ref{sec:fit}).
+  \item The primaries of a SIAB enter the fit one at a time, brightest first, each stage starting from the previous one's $K$
+        (Section~\ref{sec:stages}).
+  \item When a quadrant has several SIABs with primaries, each later SIAB is fitted on traces already cleaned of the earlier
+        SIABs' crosstalk (Section~\ref{sec:order}).
+  \item The quadrant factor $K_Q$ and its delay $\delta_Q$, now allowed from $\SetDQminNs$ to $\SetDQmaxNs\ns$, are fitted last,
+        with the SIAB factors held fixed (Section~\ref{sec:quad}).
+  \item A SIAB with a single primary also gets its $K$ fitted instead of set to one (Section~\ref{sec:fit}).
+  \item The delay $\delta$ between predicted and measured crosstalk has been applied in the fit and in the correction, on a
+        $\SetDStepNs\ns$ grid, since 12 November; the 13 November note still called it ``only logged''
+        (Section~\ref{sec:history}).
+  \item The method ran on $\RsAllEv$ cosmic events and $\RsHlEv$ flasher events. The corrected pixels end close to their own
+        noise (Section~\ref{sec:results}).
+  \item The fitted $K$ depends on how bright the primaries are: it is well below one when the brightest primary is under
+        1000\ADC (Section~\ref{sec:openK}).
+  \item A new step, CorrectedData, writes a crosstalk-corrected copy of a merged data file. Two test files, made in a first
+        format with calibrated traces, pass every check; since 16 November the files keep raw ADC instead (Section~\ref{sec:cd}).
+  \item A flowchart shows the whole procedure (Fig.~\ref{fig:flow}).
+\end{itemize}
+
+\clearpage
+\tableofcontents
+\clearpage
+
+%=====================================================================================================
+\section{Overview}
+\label{sec:overview}
+
+\subsection{The problem}
+When a pixel sees a large pulse, a small copy of it appears in the readout of nearby pixels. This is electronic crosstalk.
+The analysis note~\cite{XT} measured it with single-pixel muons and stored it as a library of templates: for every source
+pixel $j$, the waveform expected in every receiving pixel $i$ per unit of source amplitude \note{eq.~(1), p.~1}.
+
+Which pixels receive crosstalk follows how the camera's $16\times16 = 256$ pixels are grouped (Fig.~\ref{fig:camera}a).
+A \emph{SIAB} is a block of 16 pixels: SIAB $s$ holds pixels $16s$ to $16s+15$, which form a square of $4\times4$ pixels
+in the camera. A \emph{quadrant} is a block of $2\times2$ SIABs in one corner of the camera, so $8\times8 = 64$ pixels;
+the camera has four quadrants of four SIABs each. A pixel's crosstalk
+reaches the other \LayMates{} pixels of its SIAB (its \emph{SIAB mates}) and the other \LayQuadRest{} pixels of its quadrant,
+and no pixel of the other three quadrants (Fig.~\ref{fig:camera}b).\src{Pixel positions: \tool{\XRh:\LnCamBin}; quadrant
+$q = 2\lfloor y/8\rfloor + \lfloor x/8\rfloor$ for column $x$ and row $y$: \tool{\XRh:\LnQuadOf}; all \LaySiabsOk{} SIABs
+checked to be squares of $4\times4$ pixels inside one quadrant by \tool{Writeup/CameraLayout.C}
+(\path{Writeup/build/camera_layout.txt}). Receivers of a source: \tool{../library/ACCESS.md:\LnAccPixels}.} It is strongest
+inside the SIAB. For source pixel \LaySrc, for example, each mate receives \XtMates{} times the source's amplitude, delayed
+by about \XtMateNs\ns; each other pixel of the quadrant receives \XtQuad{} times it, delayed by \XtQuadNs\ns; the remaining
+\LayOther{} pixels receive nothing measurable.\src{\tool{../docs/CHECKLIST\_templates.md:\LnChkCorr}: pixel \LaySrc{} unsaturated,
+correlation of every pixel with its amplitude; outside the quadrant the correlation $r$ lies between \XtOutR. For a
+saturated pixel \LaySrc{} the pixels outside the quadrant stay at $|k| \le \XtOutK$ of its amplitude,
+\tool{../docs/CHECKLIST\_templates.md:\LnChkSat}.}
+
+\begin{figure}[!htb]
+\centering
+\begin{subfigure}[b]{0.47\textwidth}\centering
+  \includegraphics[width=\textwidth]{figures/CameraLayout_siabs.pdf}
+  \caption{SIABs and quadrants}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.47\textwidth}\centering
+  \includegraphics[width=\textwidth]{figures/CameraLayout_receivers.pdf}
+  \caption{Where the crosstalk of pixel \LaySrc{} lands}
+\end{subfigure}
+\caption{The camera's 256 pixels as the model places them, in the sky-up view of the camera pages in this note (column $x$,
+row $y$). (a) The 16 SIABs, each a square of $4\times4$ pixels with 16 consecutive pixel numbers, and the four quadrants (thick
+lines), each $2\times2$ SIABs ($8\times8$ pixels). (b) The pixel numbers, and the pixels that receive the crosstalk of one source pixel:
+pixel \LaySrc{} in SIAB \LaySrcSiab{} of quadrant \LaySrcQuad. Its \LayMates{} SIAB mates receive the most, the other
+\LayQuadRest{} pixels of the quadrant (SIABs \LaySrcQuadSiabs) less, the \LayOther{} pixels of the other quadrants none.
+Drawn by \texttt{Writeup/CameraLayout.C} from the model's own pixel map.}
+\label{fig:camera}
+\end{figure}
+
+The correction subtracts the predicted crosstalk of the bright pixels from every pixel of their quadrant. Two things make
+that hard. First, a bright pixel's own amplitude is only known after the crosstalk it receives from the other bright pixels
+is removed, so the bright pixels must be fitted together \note{Sec.~4, p.~3}. Second, the templates do not predict the
+crosstalk exactly: its size and timing in an event differ from the library's. A factor $K$ and a delay $\delta$, fitted in
+each event, absorb that difference.
+
+\subsection{The procedure in brief}
+Figure~\ref{fig:flow} shows steps 1--6; Section~\ref{sec:method} explains each one.
+\begin{enumerate}
+  \item \textbf{Read the pixels.} Pedestal, noise and the raw amplitude of every pixel.
+  \item \textbf{Find the trigger SIAB}, the SIAB of the camera cell that fired the hardware trigger.
+  \item \textbf{Choose the primaries} by amplitude: in the trigger SIAB the brightest pixel and every pixel above
+        $\SetPrimPct\,\%$ of it and above $\SetPrimADC\ADC$; in the other SIABs every pixel above $\SetPrimADC\ADC$.
+        A saturated primary's crosstalk comes from a template for its number of samples at the ADC floor.
+  \item \textbf{Fit each SIAB with primaries.} Every pixel of the SIAB is described as its own pulse plus $K$ times the
+        predicted crosstalk of the primaries. $K$, $\delta$ and every pixel's own amplitude and time are fitted together. The
+        primaries enter one at a time, brightest first. Later SIABs of a quadrant are fitted on traces already cleaned of
+        the earlier SIABs' crosstalk, with their primaries chosen on those cleaned traces.
+  \item \textbf{Fit each quadrant}: the factor $K_Q$ and delay $\delta_Q$ for the crosstalk that crosses from one SIAB into
+        the others.
+  \item \textbf{Correct} the raw traces by subtracting the scaled, delayed prediction.
+  \item \textbf{Write} the corrected traces to a new file (CorrectedData, Section~\ref{sec:cd}). Event cleaning then
+        calibrates them as it does raw files.
+\end{enumerate}
+
+\subsection{The runs}
+\label{sec:runs}
+The model is one header file, \texttt{\XRh}, used unchanged by every run in this note (md5 \texttt{\ModelMD}).\src{Model
+version in the CorrectedData provenance line \tool{logs/R9b.out} and in every R7 setting line \tool{logs/R7c\_report.txt};
+\dec{92}.} Table~\ref{tab:runs} lists the runs. The file today has md5 \texttt{\ModelMDnow}: the changes since those runs are
+listed on the first pages, and the last one, on 27 November, is the switch for weak primaries (Section~\ref{sec:weak}). With
+that switch off, the default, the model gives the same corrected traces as the one before it (md5 \texttt{\WkPrevMD}) on all
+$\WkRegN$ entries of its regression test.\src{\tool{dev/weak/README.txt:\LnWkRegA}; \dec{122}.} Line numbers in the
+footnotes are those of today's files.
+
+\begin{table}[H]
+\centering\small
+\caption{The runs of this note. Paths relative to \texttt{crosstalkSuppresion/allsignal/} unless stated.}
+\label{tab:runs}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}p{7.4cm} >{\raggedright\arraybackslash}p{5.0cm}}
+\toprule
+run & what & output \\
+\midrule
+scan & $\ScanRead$ events of $\ScanNights$ nights read, candidates stored & \texttt{scan\_all/} \\
+dev set & $\ListDev$ chosen events, all pages & \texttt{devset\_v3/} \\
+batch & $\RsAllEv$ cosmic + $\RsHlEv$ flasher events, pages and tables & \path{pages_cosmic*/}, \path{pages_hled/} \\
+summary plots & the batch, 12 pages & \texttt{decisionplots/} \\
+CorrectedData tests & 2 merged files & \path{DataAnalysis/CorrectedData/Output/} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The main results}
+\begin{itemize}
+  \item After the correction, the pixels of a SIAB with primaries that are not primaries themselves have an rms of
+        $\RmsSLo$--$\RmsSHi$ times their own noise (median per event class); the quadrant's other pixels $\RmsQLo$--$\RmsQHi$
+        (Section~\ref{sec:results}, Table~\ref{tab:rms}).
+  \item On the same SIABs, the new method is clearly better than the multi-SIAB method of 12--13 November at a $482\ADC$ cut
+        (median rms/noise $\OmSmsOld \to \OmSmsNew$), and slightly worse than the single-SIAB method of 12 November
+        ($\OmSvOld \to \OmSvNew$), which treated fewer pixels as primaries (Section~\ref{sec:resold}).
+  \item $K$ is close to one when the brightest primary exceeds about 1000\ADC and well below one under it
+        (Section~\ref{sec:openK}, Table~\ref{tab:kbright}).
+  \item Flasher events are not improved: the rms after the correction stays $\HlRms$ times the noise, and each flash costs
+        $\CsFlMin$--$\CsFlMax$ minutes of CPU (Section~\ref{sec:flashes}).
+  \item The CorrectedData test files change nothing but the traces, and their calibration reproduces event cleaning's
+        arithmetic exactly (Section~\ref{sec:cd}).
+\end{itemize}
+
+\subsection{How to read this note}
+\label{sec:howto}
+\begin{itemize}
+  \item \tool{file:line} in a footnote is a line of code, of a log or of a record. Paths are relative to
+        \path{DataAnalysis/crosstalkSuppresion/allsignal/}; a path that starts with another folder of
+        \texttt{crosstalkSuppresion} (\texttt{library/}, \texttt{multiprimary/}, \texttt{templates/}, \texttt{twoprimary/},
+        \texttt{docs/}, \texttt{runtime\_chart/}) is relative to \path{DataAnalysis/crosstalkSuppresion/}, and
+        \texttt{CorrectedData/} means \path{DataAnalysis/CorrectedData/}. \texttt{DataAnalysis/} is
+        \path{/projects/cos-lab-aotte6/cos-4a17118/Trinity/TrinityDemonstrator/DataAnalysis/} on the lab machine (Cedar) and
+        \path{/storage/cedar/cedar_cos/cos-lab-aotte6/cos-4a17118/Trinity/TrinityDemonstrator/DataAnalysis/} on Phoenix.
+        Line numbers are found by \texttt{make\_numbers.sh} with \texttt{grep}, not typed.
+  \item The code, the notes and the READMEs are also on GitHub (\texttt{aotte6/Trinity}, branch \texttt{crosstalk-cedar}).
+        The run outputs that the numbers and figures are read from are on Cedar only, listed in
+        \path{crosstalkSuppresion/logs/notesources_20261204/sources.txt}. Every other output a footnote names is in the archive
+        of the earlier home folder \path{~/crosstalkremoval}, at the same path:
+        \path{crosstalkSuppresion/.backup/crosstalkremoval_20261202/} (\texttt{MANIFEST.tsv} lists the parts).
+  \item \dec{$n$} is entry $n$ of \path{crosstalkSuppresion/multiprimary/DECISIONS.md}, the record of every choice in this work.
+  \item Every number is read from a run output by \texttt{make\_numbers.sh} (\path{Writeup/figures/fc_numbers.tex}); none is
+        typed by hand.
+  \item ``SIAB'' = a block of 16 pixels (pixels $16s$ to $16s+15$ form SIAB $s$, $4\times4$ pixels); ``quadrant'' = $2\times2$
+        SIABs ($8\times8$ pixels) in one corner of the camera, four quadrants in all (Fig.~\ref{fig:camera}); ``MUSIC'' = 8 pixels, half a SIAB, the unit of the hardware trigger.
+\end{itemize}
+
+\begin{figure}[p]
+\centering
+\includegraphics[height=0.92\textheight]{Flowchart.pdf}
+\caption{How the crosstalk is removed from one event (the model, \texttt{\XRh}). Orange: one fit round, repeated inside every
+stage of step~4b. Typewriter lines are what the program prints at that step, so a log can be read
+against the boxes. Grey: function and line in the code. Also as \texttt{Writeup/Flowchart.pdf} and \texttt{Flowchart.png}.}
+\label{fig:flow}
+\end{figure}
+
+%=====================================================================================================
+\section{Notation}
+\label{sec:notation}
+\begin{longtable}{>{\raggedright\arraybackslash}p{2.4cm} >{\raggedright\arraybackslash}p{12.6cm}}
+\toprule
+symbol & meaning \\
+\midrule
+\endhead
+$n$ & sample number, 0--511; one sample = 10\ns. \\
+$y_i(n)$ & signal of pixel $i$: pedestal minus the raw sample, so a pulse points up (ADC). \\
+$y_i^{\rm raw}$ & raw amplitude of pixel $i$: pedestal minus the lowest raw sample in \CWzero--\CWone, before any correction (ADC). \\
+primary & a pixel whose crosstalk is predicted and removed (Section~\ref{sec:prim}). \\
+$M$ & number of primaries in a SIAB. \\
+$P_i(t)$ & the library's own-pulse template of pixel $i$, per unit amplitude. \\
+$X_{ji}(t)$ & the library's crosstalk template from source pixel $j$ into pixel $i$ \note{eq.~(1), p.~1}. \\
+$A_i$, $t_i$ & own amplitude (ADC) and time (ns) of pixel $i$, fitted. \\
+$Z_i(n;\delta)$ & predicted crosstalk in pixel $i$ from the primaries of its SIAB, delayed by $\delta$ (eq.~\ref{eq:Z}). \\
+$Z^{\rm own}_i$, $Z^Q_i$ & predicted crosstalk in pixel $i$ from the primaries of its own SIAB (eq.~\ref{eq:Z}) and from those of the other SIABs of its quadrant (eq.~\ref{eq:ZQ}). \\
+$s_i$, $\delta_i$ & factor and delay applied to pixel $i$'s own-SIAB crosstalk (eqs.~\ref{eq:quad}, \ref{eq:corr}). \\
+$T^Q_{ji}(u)$ & the library's quadrant template (case 2) from primary $j$ into pixel $i$, per ADC of $A_j$; $u$ in ns. \\
+$C^{(m)}_{ji}(u)$ & the library's template for a saturated primary with $m$ = 1--4 samples at the ADC floor (cases 3--6), in ADC. \\
+$t^{1/2}_j$ & half-height time of a saturated primary's rising edge (ns), the time origin of its templates. \\
+$y^Q_i(n)$ & crosstalk pixel $i$ receives from the other SIABs of its quadrant (ADC, pulse up; eq.~\ref{eq:yQ}). \\
+$K_S$, $\delta_S$ & factor and delay of the crosstalk inside SIAB $S$; $\delta_S \in [\SetDSminNs, \SetDSmaxNs]\ns$. \\
+$K_Q$, $\delta_Q$ & factor and delay of the crosstalk between SIABs of quadrant $Q$; $\delta_Q \in [\SetDQminNs, \SetDQmaxNs]\ns$. \\
+$w_i$ & weight of pixel $i$ in the fit, $1/\max(1, \sigma_i)^2$. \\
+$\sigma_i$ & noise of pixel $i$: rms of samples 0--\CPedLast{} (ADC). \\
+$\langle a, b \rangle$ & $\sum_n a(n)\,b(n)$ over the fit window. \\
+$f_i$, $g_i$ & flasher factor of pixel $i$ for the night, and its SiPM gain in the same event (ADC per PE). \\
+\bottomrule
+\end{longtable}
+
+%=====================================================================================================
+\section{How the method got here}
+\label{sec:history}
+The method changed several times in November 2026. Table~\ref{tab:history} lists the steps; the 13 November
+note~\cite{MS} describes everything before 14 November in detail.
+
+\begin{table}[H]
+\centering\small
+\caption{The methods before the current one.}
+\label{tab:history}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}p{12.6cm}}
+\toprule
+date & method \\
+\midrule
+6 Nov & One SIAB per event, the brightest pixel's. Sources = the brightest pixel plus the pixels of its SIAB that touch it and reach
+        $482\ADC$ raw. $K$ = average ratio of measured to predicted crosstalk over the SIAB's other pixels, assumed to hold
+        crosstalk only; fed back into the sources' fit until it settles (``mode B''). Quadrant pixels corrected $\times 1$~\cite{MS}. \\
+9 Nov  & A whole-sample delay $\delta$ ($\pm10\ns$) and a quadrant factor $K_Q$; all values in ADC.\src{\dec{45}--\dec{53}.} \\
+12 Nov & $\delta$ on a 1\ns{} grid (0.1 sample), applied in the fit and in the correction.\src{\dec{63}--\dec{66}.} \\
+12--13 Nov & Sources in several SIABs and quadrants, fitted SIAB by SIAB on cleaned traces, at cuts of 482 and 200\ADC.\src{\dec{67}--\dec{75}.} \\
+14 Nov & The PI's review: this note's method.\src{\dec{76}--\dec{81}.} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The review of 14 November rejected two assumptions of the earlier methods.\src{\dec{77}.} The first was that a secondary
+source must touch the brightest pixel; now any pixel bright enough is a primary. The second was that the SIAB pixels which are
+not sources carry crosstalk only; now every pixel may hold its own light, and $K$ is fitted together with every pixel's own
+signal. The review also asked for the trigger SIAB to be taken from the hardware trigger record\src{\dec{78}.}, for the
+primaries to enter one at a time, for the other SIABs' bright pixels to be treated the same way, for a final quadrant step
+with a wider delay range, and for a ROOT output with the corrected traces.\src{\dec{80}, \dec{81}.}
+
+One statement of the 13 November note was out of date: it said the delay $\delta$ was ``only logged''. Since 12 November it
+has been applied in the fit, in the correction and in the cleaning of later SIABs, on a 1\ns{} grid.\src{\dec{63},
+\dec{65}.} It is applied in the same way here (Sections~\ref{sec:fit}, \ref{sec:corr}).
+
+%=====================================================================================================
+\section{The events}
+\label{sec:events}
+A scan read all $\ScanRead$ events of $\ScanNights$ nights ($\ScanUnread$ files could not be read) and recorded, for each
+event, the trigger record, the primaries under the rule of Section~\ref{sec:prim}, and the event class: 0 = one SIAB with
+primaries; 1 = two or more such SIABs in one quadrant; 2 = two or more quadrants with one SIAB each; 3 = two or more
+quadrants, at least one with two or more SIABs.\src{\tool{logs/check\_scan\_all.txt:3}; classes \tool{scanAllSignal.C:\LnScanClass}.}
+It stored the raw traces of up to $\ScanCap$ events per night and class, plus every event of the earlier methods' lists
+($\ScanForced$ events), so that old and new can be compared event by event.\src{\tool{scanAllSignal.C:\LnScanCap},
+\tool{scanAllSignal.C:\LnScanForced}.} The stored
+sample is therefore spread over the nights; it is not a random sample of all triggers.
+
+The stored events form two lists: $\ListCosmic$ cosmic events and $\ListHLED$ flasher (HLED) events.\src{\tool{lists/cosmic.txt},
+\tool{lists/hled.txt}, header lines; \dec{93}.} The batch could not run on all of them in the time available. It ran on
+$\RsAllEv$ cosmic events: all $\RsCosA$ events of the first nights, plus every fourth event of the rest
+($\RsCosB$).\src{\tool{logs/R7c\_report.txt}; \dec{93}.} The plots of overall distributions use the $\RsUniEv$ events that
+form a uniform every-fourth sample over all nights (classes 0--3: $\ClUZero$, $\ClUOne$, $\ClUTwo$, $\ClUThree$
+events).\src{\tool{decisionplots/decision\_numbers.txt:8}.} The flasher batch ran on the $\RsHlEv$ flasher events of the first nights,
+because each flash takes $\CsFlMin$--$\CsFlMax$ minutes.\src{\dec{93}; \tool{pages\_hled/STOPPED.txt}.}
+
+%=====================================================================================================
+\section{The method, step by step}
+\label{sec:method}
+The model is a single header, \texttt{\XRh}, with one function that takes the raw traces and the trigger record of an event and
+returns the corrected traces and every fitted value. The same code makes the pages, the tables and the corrected files.
+The settings below are those of every run in this note.\src{Settings \tool{\XRh:\LnSettings}; as run: the ``model
+settings'' line of \tool{logs/R9b.out}.} Four changes made after those runs are described where they apply, with their
+date: no pedestal range (17 November, Section~\ref{sec:pix}), the later SIABs' primaries chosen on cleaned traces (18 November,
+Section~\ref{sec:order}), the saturated-template fallback (20 November, Section~\ref{sec:sat}) and the 2-cycle stop
+(20 November, Section~\ref{sec:fit}).
+
+\subsection{Pixels}
+\label{sec:pix}
+For every pixel the pedestal is the mean of samples 0--\CPedLast{} and the noise $\sigma_i$ their rms. A pixel is used if it
+has all 512 samples and its noise is at least \CFlat\ADC{} (a flat trace means a dead channel). There is no limit on the
+pedestal since 17 November; the runs in this note still required it to lie between \CPedLo{} and \CPedHi\ADC.\src{Pedestal
+range only with \texttt{AS\_PEDRANGE 1}: \tool{\XRh:\LnPedRange}; \dec{100}.} The raw amplitude $y_i^{\rm raw}$ is the pedestal minus the lowest sample in \CWzero--\CWone, the window where
+triggered pulses peak. A pixel whose lowest sample is at most \CFloor\ADC{} is saturated.\src{\tool{\XRh:\LnPrep}; constants
+\tool{\XRh:\LnConstPed}, \tool{twoprimary/fit2primary.h:\LnFtW}, \tool{fit2primary.h:\LnFtFloor}.}
+
+\subsection{The trigger SIAB}
+\label{sec:trig}
+Each event carries the camera cell that fired the hardware trigger (\texttt{ROIMusicID}). The cell gives a MUSIC of 8 pixels,
+and the MUSIC lies inside one SIAB: the trigger SIAB. If the record names two cells, the one whose MUSIC holds the brighter
+pixel is taken.\src{\tool{\XRh:\LnTrigger}; the cell-to-MUSIC map is ExACT's (\texttt{IUtilities::GetMUSICPosition}),
+\tool{R1\_roicheck.txt}.}
+
+Two cases fall back to the brightest pixel's SIAB: the event has no trigger record (fallback~1; flasher events never have
+one), or the trigger SIAB has no pixel of at least $\SetPrimADC\ADC$ (fallback~2).\src{\tool{\XRh:\LnFbOne},
+\tool{\XRh:\LnFbTwo}; \dec{82}.} Fallback~2 happens in $\FbATwo$ of the $\RsAllEv$ cosmic events
+($\FbATwoPct\,\%$).\src{\tool{decisionplots/decision\_numbers.txt:8}.}
+
+Fallback~2 has a switch, \texttt{AS\_TRIGFALLBACK}: 1, the default, keeps it; 0 keeps the cell's SIAB as the trigger SIAB,
+without primaries.\src{\tool{\XRh:\LnFbSwitch}; \dec{115}.} The fallback is kept for performance, not for quality. With it
+switched off, $\NfSame$ of $\NfTot$ random fallback-2 events of 20241023 came out the same. In the other $\NfDiff$, whose
+brightest pixel has at least $\NfBright\ADC$, the bright SIAB is no longer the trigger SIAB, so the $\SetPrimPct\,\%$ rule of
+Section~\ref{sec:prim} no longer applies to it: every pixel above $\SetPrimADC\ADC$ there becomes a primary, most of them
+holding mainly crosstalk. The quality is the same (mean rms/noise of the pixels that are not primaries in any run of the test,
+over all $\NfTot$ events: $\NfQDef$ with the fallback, $\NfQA$ without), but those $\NfDiff$ events took $\NfCpuA$ instead of
+$\NfCpuDef$ CPU seconds.\src{\tool{dev/nofallback/out\_sample440/summary.txt} (\texttt{noFallbackTest.C}, \texttt{analyze.sh});
+CPU of the $\NfDiff$ events: \tool{dev/nofallback/README.txt}, ``RESULTS''; crosstalk share of the extra primaries:
+\tool{dev/nofallback/plots/ExtraPrimariesNoFallback.pdf}, page~2; \dec{118}.}
+
+\subsection{Primaries}
+\label{sec:prim}
+In the trigger SIAB the primaries are its brightest pixel and every pixel with $y^{\rm raw}$ above $\SetPrimPct\,\%$ of the
+brightest and at least $\SetPrimADC\ADC$. In every other SIAB they are the pixels with $y^{\rm raw}$ above $\SetPrimADC\ADC$.
+Saturated pixels are always primaries. No primary has to touch another one.\src{\tool{\XRh:\LnPrimTrig},
+\tool{\XRh:\LnPrimOther}; \dec{77}, \dec{79}.} The amplitudes are taken from the raw traces, before any correction, and
+the choice is not revised later.
+
+\paragraph{Primaries from $\WkADC\ADC$: built, not used.}
+\label{sec:weak}
+The model can also take unsaturated pixels from $\WkADC$ to $\SetPrimADC\ADC$ as primaries, with templates built for that
+range: the threshold is then the switch \texttt{AS\_WEAKADC} instead of $\SetPrimADC\ADC$.\src{\tool{\XRh:\LnWeakSet},
+\tool{\XRh:\LnWeakThr}; templates and their builder: \path{lowamp/weak100/} (\texttt{README.txt}); \dec{121}, \dec{122}.}
+On $\WkPilotN$ test events it gave no gain for primaries under $\WkPilotADC\ADC$, a $\WkPilotQ\,\%$ worse quadrant result and
+$\WkPilotCpu$ times the CPU;\src{\dec{121}.} on one file of the test week 20251027--1102 it took $\WkWeekOn$ CPU seconds
+against $\WkWeekOff$ without it ($\WkWeekX$ times).\src{\dec{123}.} On 30 November it was taken out of the final version: the
+switch is off by default (\texttt{AS\_WEAKADC} $= 0$), and the templates and the code are kept in case they are needed
+again.\src{\tool{CorrectedData/run\_script.sh:\LnRsWeak}; how to switch it on:
+\tool{CorrectedData/WEAK\_TEMPLATES\_NOTE.md:\LnWkNote}; \dec{125}.}
+
+If no pixel in the camera is a primary, nothing is subtracted: neither the SIAB correction nor the quadrant correction,
+since both are predicted from the primaries.\src{\tool{\XRh:\LnNoPrim}.} A SIAB without primaries in a quadrant where
+another SIAB has primaries still gets the quadrant correction: the crosstalk its pixels receive from those primaries is
+subtracted, scaled by $K_Q$ and delayed by $\delta_Q$ (Section~\ref{sec:corr}).\src{\tool{\XRh:\LnApplyQuad}.} Otherwise the SIABs are processed quadrant by quadrant: the trigger SIAB's
+quadrant first, and inside a quadrant the trigger SIAB first, then the others by their brightest primary. Inside a SIAB the
+primaries are ordered brightest first.\src{\tool{\XRh:\LnPrimPI}, \tool{\XRh:\LnQuadLoop}.}
+
+\subsection{Saturated primaries}
+\label{sec:sat}
+A saturated primary has no measurable amplitude, so its crosstalk cannot be scaled from one. The library holds instead one
+template per \emph{floor run} $n$, the number of the primary's samples at the ADC floor, for $n = 1$ to $\SfMaxRun$, each the
+mean crosstalk of single-primary events with that floor run.\src{\tool{../library/ACCESS.md:\LnAccSat};
+\tool{../templates/buildtemplates\_sat.C:\LnMaxRun}, \texttt{MAXRUN} $\SfMaxRun$ in \tool{../templates/run\_allpixels.sh:\SfBuilderLine}.} The template
+is chosen by the primary's floor run.
+
+Not every pixel has every floor run: run 4 is missing for $\SfRunFourMissing$ of the 256 pixels ($\SfRunFourMissHasThree$ of
+them have run 3; \SfNoThreeFour{} have neither run 3 nor run 4), and no pixel has a template for five or more samples at the
+floor.\src{\tool{satfallback/satfallback\_numbers.txt}, ``census'' lines (\texttt{satfallback/libCensus.C} on
+\texttt{CrosstalkTemplates\_v1.root}).} Until 20 November such a primary had no crosstalk predicted at all: nothing was
+subtracted from the pixels around it, and a SIAB with no other primary had no pixel to measure $K_S$ on. Since 20 November
+(setting \texttt{AS\_SATFALLBACK} $= 2$) a missing floor run falls back to the next shorter one the pixel has ($4 \to 3 \to 2 \to
+1$), and a floor run of five or more starts at 4.\src{\tool{multiprimary/fitNsource.h:\LnSatCaseFor}, used at
+\tool{fitNsource.h:\LnSatCall}; setting \tool{\XRh:\LnSatSetting}; \dec{107}.} $K_S$ and $K_Q$ are then fitted as for any
+other primary.
+
+Every fallback is logged in the event's flags as \texttt{P<pixel>\_satrun<$n$>\_used<$m$>}, $n$ the measured floor run and $m$
+the run used. The flags are in each event's \texttt{summary.txt} and in the \texttt{CrosstalkFit} text files of CorrectedData.
+For development runs the script \texttt{satfallback/tally\_satfallback.sh} counts them per pixel and floor run.\src{Flag
+\tool{\XRh:\LnSatFlag}; \tool{satfallback/tally\_satfallback.sh}, \tool{satfallback/README.txt}.}
+
+\paragraph{Missing templates are suggested, not built.} No template is built automatically. After a CorrectedData run the
+script \texttt{SatTemplateSuggest.sh} counts the flags per pixel and floor run. Only \emph{new} events count: events the
+library build could not have used, either because they are not among the saturated pulses its build scanned (nights up to
+31 December 2025), or because the build left them out only for a floor run above 4. Once $\SgMin$ new events want a missing
+template, the script writes a suggestion: the list of events, the commands that build the template from them into a new
+library folder (version 1 stays untouched), and the files to correct again afterwards.\src{\tool{CorrectedData/scripts/SatTemplateSuggest.sh:\LnSgNew},
+threshold \tool{SatTemplateSuggest.sh:\LnSgMin}; run at the end of every run by \texttt{condor/resources.sh}; \dec{111},
+\dec{113}.} An event the build saw and did not use, for example one with a second primary, is listed but not counted:
+adding it again would build nothing new.
+
+Five or more samples at the floor count as four everywhere: the model uses the run-4 template, the script counts such an
+event toward its pixel's run 4, and the suggested build turns it into a run-4 build event instead of leaving it out
+(setting \texttt{SAT\_RUN5TO4=1}).\src{\tool{../templates/buildtemplates\_sat.C:\LnRunFiveFour}; \dec{113}.} Today this would add
+$\RfEv$ build events in all to the $\RfPix$ pixels without a run-4 template, none of them reaching
+$\SgMin$.\src{\tool{satfallback/run5to4\_census.txt} (\texttt{satfallback/census\_run5to4.sh}, from each pixel's
+\texttt{floorrun\_over\_max.txt}).}
+
+\paragraph{When a template is built.} The library build makes a template from as few as one build event. Runs with fewer than
+$\SfLowStat$ events are flagged \texttt{low\_statistics}, runs with one event also \texttt{not\_checked}, and both are
+used.\src{\tool{../templates/buildtemplates\_sat.C:\LnLowStat}; \texttt{LOWSTAT} $\SfLowStat$ in \tool{../templates/run\_allpixels.sh:\SfBuilderLine}.}
+Of the $\SfRunFourHave$ pixels with a run-4 template, $\SfRunFourBelowTen$ have fewer than $\SfLowStat$ build events and
+$\SfRunFourOne$ have one; of the $\SfRunThreeHave$ with a run-3 template, $\SfRunThreeBelowTen$ have fewer than
+$\SfLowStat$.\src{\tool{satfallback/satfallback\_numbers.txt}, ``census'' lines.} A missing template is suggested once
+$\SgMin$ new events want it (above). The suggestions of the production run are in
+\path{DataAnalysis/CorrectedData/Output/resources/sat_templates/}: \texttt{summary.txt} holds the table and one
+\texttt{SUGGEST} block per missing template, and next to it each missing template has four files,
+\texttt{P<pixel>\_run<$n$>\_flagged.txt}, \texttt{\_new\_events.txt}, \texttt{\_rerun\_files.txt} and \texttt{\_rerun\_rm.sh},
+with its events, the files to correct again and the commands that clear their outputs. A test run writes the same files into
+\path{resources/sat_templates/} of its own output folder.\src{\tool{CorrectedData/scripts/SatTemplateSuggest.sh:\LnSgOut}.}
+The templates in use are \path{library/CrosstalkTemplates_v1.root} in \path{DataAnalysis/crosstalkSuppresion/}, the file
+CorrectedData reads.\src{\tool{CorrectedData/run\_script.sh:\LnCdLib}.} The build commands of the suggestion still name the
+earlier home folder: a new folder \texttt{library\_<date>/} in the template build folder \texttt{XT\_DIR}, by default
+\path{~/crosstalkremoval}, whose packed library is copied next to version 1 in
+\path{DataAnalysis/crosstalkSuppresion/library/}.\src{\tool{SatTemplateSuggest.sh:\LnSgXT} (\texttt{XT\_DIR}),
+\tool{SatTemplateSuggest.sh:\LnSgLib} (new folder), \tool{SatTemplateSuggest.sh:\LnSgCopy} (copy).} Since the move a rebuild
+runs in \path{crosstalkSuppresion/templates/} and lands in \path{templates/library/}, apart from the library in use
+(Section~\ref{sec:opensmall}).\src{\path{crosstalkSuppresion/README.md}, \path{library/README.md}.}
+
+\paragraph{How often, and what it changes.} In the cosmic events of this note ($\SfBatchEv$), $\SfBatchMiss$ saturated
+primaries in $\SfBatchMissEv$ events had a floor run without a template for their pixel, all of them run 4, and $\SfBatchFive$
+had a floor run of five or more.\src{\tool{satfallback/satfallback\_numbers.txt}, ``batch'' line (the \texttt{summary.txt}
+files of \texttt{pages\_cosmic} and \texttt{pages\_cosmic\_every4}).} On the $\SfDevN$ development events, the new code with
+the fallback off gives the same files as before ($\SfRegZeroDiff$ of $\SfRegZeroTot$ differ); with the fallback for runs 1--4,
+$\SfRegOneEv$ event changes, and the fallback for five or more changes $\SfRegTwoEv$ more.\src{\tool{satfallback/satfallback\_numbers.txt},
+``regress'' lines; runs in \texttt{dev/satfallback/devset\_sf0}, \texttt{\_sf1}, \texttt{\_sf2}.} Two events with a single
+saturated primary at floor run 4 show what was missing (Fig.~\ref{fig:sat}). In 20241122 E15, $K_S = 0.97$ is fitted on the
+15 other pixels of the SIAB and their rms drops from 133.6 to 38.3\ADC{} (noise 31.3\ADC; 128.5\ADC{} without the fallback).
+In 20251219 E9, $K_S = 0.83$, the SIAB's rms drops from 92.0 to 26.2\ADC{} (noise 12.6\ADC), and the quadrant's SIABs without
+primaries from 51.4 to 24.2\ADC; without the fallback nothing was subtracted.\src{\texttt{dev/satfallback/ex2\_on} and
+\texttt{ex2\_off}, each event's \texttt{summary.txt}.}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/ex/E9sat_camera_before_after.png}
+\caption{20251219 E9 with the fallback: P252 is saturated for 4 samples and has no run-4 template, so the run-3 template is
+used. Before the correction (left) its 15 SIAB neighbours hold 328--551\ADC{} of crosstalk (\texttt{dev/satfallback/ex2\_on}, the event's \texttt{pixels.txt}); after it they are near zero.
+Bottom: the traces, purple = the SIAB's other pixels, dark grey = the quadrant's other SIABs, green = the primary.}
+\label{fig:sat}
+\end{figure}
+
+\subsection{The fit of one SIAB}
+\label{sec:fit}
+Every pixel $i$ of the SIAB is modelled as its own pulse plus $K$ times the predicted crosstalk of the SIAB's primaries:
+\begin{equation}
+  y_i(n) = A_i\,P_i(10n - t_i) + K\,Z_i(n;\delta),
+  \label{eq:model}
+\end{equation}
+\begin{equation}
+  Z_i(n;\delta) = \sum_{j \ne i} X_{ji}\bigl(10(n - \delta) - t_j\bigr),
+  \label{eq:Z}
+\end{equation}
+where the sum runs over the primaries $j$ of the SIAB, $t_j$ is primary $j$'s fitted time, and $\delta$ is in samples. For
+primaries above the library's linear range the template already holds the amplitude; below it the template is multiplied by
+$A_j$: inside the SIAB the template is linear below $\LibSplit\ADC$, between SIABs it is linear at any amplitude.\src{\tool{\XRh:\LnHdrModel}; \tool{../library/ACCESS.md:\LnAccLow}, \tool{ACCESS.md:\LnAccQuad}.} Equation
+(\ref{eq:model}) is the PI's requirement that every pixel carry its own signal, with $K$ one parameter common to all pixels
+of the SIAB.
+
+The fit minimises
+\begin{equation}
+  \chi^2 = \sum_i w_i \sum_n \bigl[y_i(n) - A_i P_i(10n - t_i) - K Z_i(n;\delta)\bigr]^2
+\end{equation}
+over the window from $\CWinLo$ to $+\CWinHi\ns$ around the SIAB's earliest primary, with $w_i = 1/\max(1,\sigma_i)^2$.\src{Window
+\tool{\XRh:\LnConstWin}; weight \tool{\XRh:\LnWeight}.} A primary itself enters with its own fitted pulse removed, so it constrains
+$K$ through the crosstalk it receives from the other primaries.\src{\tool{\XRh:\LnHdrRecv}.}
+
+\paragraph{$K$ in closed form.} For fixed times and delay, $K$ and the $A_i$ enter linearly. Setting $\partial\chi^2/\partial
+A_i = 0$ gives
+\begin{equation}
+  A_i = \frac{\langle P_i, y_i \rangle - K \langle P_i, Z_i \rangle}{\langle P_i, P_i \rangle},
+  \label{eq:A}
+\end{equation}
+and putting this into $\chi^2$ and setting $\partial\chi^2/\partial K = 0$ gives
+\begin{equation}
+  K = \frac{\sum_i w_i \bigl(\langle y_i, Z_i\rangle - \langle P_i, y_i\rangle\langle P_i, Z_i\rangle / \langle P_i, P_i\rangle\bigr)}
+           {\sum_i w_i \bigl(\langle Z_i, Z_i\rangle - \langle P_i, Z_i\rangle^2 / \langle P_i, P_i\rangle\bigr)} .
+  \label{eq:K}
+\end{equation}
+The terms with $P_i$ remove from each pixel the part of the predicted crosstalk that looks like the pixel's own pulse, so that
+light and crosstalk are not confused. A primary (own pulse fixed) adds $w_i\langle y_i', Z_i\rangle$ and $w_i\langle Z_i,
+Z_i\rangle$, with $y_i'$ its trace minus the fitted pulse. The error of $K$ is $\sqrt{\max(1, \chi^2/\mathrm{ndf})}$ divided
+by the square root of the denominator.\src{Eq.~(\ref{eq:K}): \tool{\XRh:\LnHeaderK}, code \tool{\XRh:\LnKx}; error
+\tool{\XRh:\LnKerr}; ndf \tool{\XRh:\LnNdf}. The closed form was checked against the full solution of the normal equations
+on $\ChkN$ fits: largest difference in $K$ $\ChkMax$ (\tool{dev/test3.log}).}
+
+\paragraph{Times and delay.} Each pixel's time $t_i$ is scanned on a $\CTstep\ns$ grid over $\pm\CTrange\ns$ around its peak and
+refined with a parabola, with $K$ solved again at every grid point; the pixels are visited in turn until no time moves by
+more than $\SetTolT\ns$. The delay $\delta$ is scanned from $\SetDSminNs$ to $\SetDSmaxNs\ns$ in steps of $\SetDStepNs\ns$; the
+lowest $\chi^2$ wins. A delay at either end of its range is flagged.\src{\tool{\XRh:\LnHdrTimes}; grid \tool{fit2primary.h:\LnFtScan};
+flag \tool{\XRh:\LnDEdge}.}
+
+\paragraph{Rounds.} The primaries' own fit depends on $K$ and $\delta$ through the crosstalk they receive, so the two fits
+alternate (``mode B''): fit the primaries with the other primaries' crosstalk $\times K$, delayed $\delta$; predict $Z$;
+solve eq.~(\ref{eq:K}) for $K$, $\delta$, $A_i$, $t_i$; repeat. The fit has settled when $K$ moves by less than $\SetTolK$,
+$\delta$ stays on the same grid point, and no $A_i$ moves by more than $\SetTolA\ADC$ or $t_i$ by more than $\SetTolT\ns$.
+After $\SetMaxRounds$ rounds without settling the SIAB is flagged ``not converged''.\src{\tool{\XRh:\LnFitSources}--\LnStopS.}
+
+\paragraph{The 2-cycle stop.} Some fits never settle: from one round to the next $K$ and $\delta$ jump between two values
+and back. Since 20 November such a fit stops once the swing has repeated. From round 4 on, if round $r$ equals round $r-2$
+and round $r-1$ equals round $r-3$ ($K$ within $\CycTolK$, $\delta$ on the same grid point, the same pixels) while rounds
+$r$ and $r-1$ differ, the fit stops and keeps whichever of rounds $r$ and $r-1$ has the lower $\chi^2/\mathrm{ndf}$. It is
+flagged ``2-cycle stop'' instead of ``not converged''. The quadrant step uses the same test.\src{Setting
+\texttt{AS\_CYCLESTOP} \tool{\XRh:\LnCycleSet}, tolerance \tool{\XRh:\LnCycTol}; test \tool{\XRh:\LnCycleTest}, used
+\tool{\XRh:\LnCycleUse}, quadrant \tool{\XRh:\LnCycleQuad}; flag \tool{\XRh:\LnCycleFlag}; \dec{110}.}
+
+\paragraph{What the 2-cycle stop changes.} Every one of the $\CyStopsN$ stops seen in three test sets was a fit that,
+without the stop, ran to the round cap without converging, still swinging between the same two values; in $\CyStopsExact$
+of them every round before the stop is identical in both runs, so the comparison is exact. No stop cut short a fit that
+would have settled.\src{\texttt{dev/cyclestop/check\_stops.sh}, each stop against the same fit with the stop off (sets
+\texttt{time300}, \texttt{time}, \texttt{devset\_default}); \tool{dev/cyclestop/timing\_summary.txt}, ``stops'' lines;
+\dec{113}.} On $\CyEv$ random cosmic events, run with and without the stop side by side on the same machine, the model
+time fell from $\CyOff$ to $\CyOn$\,s ($-\CyPct\,\%$) and the SIAB rounds from $\CyRoundsOff$ to $\CyRoundsOn$
+($-\CyRoundsPct\,\%$). The $\CyFlagEv$ events whose last stage stopped this way took $\CyFlagPct\,\%$ less time
+($\CyFlagOff$ to $\CyFlagOn$\,s). The corrected traces of all $\CyTrAll$ SIABs stayed as close to their noise as before;
+$K_S$ changed in $\CyKsN$ SIABs (by at most $\CyKsMax$) and $K_Q$ in $\CyKqN$ quadrants (at most $\CyKqMax$), where an
+earlier stage stopped and the later stages started from it.\src{\tool{dev/cyclestop/timing\_summary.txt}, ``time300''
+lines (\texttt{timing\_compare.sh}, from \texttt{time300\_cs0}, \texttt{time300\_cs1}); the times are wall times and
+scatter between runs, the rounds are exact; \dec{110}.} On most events the effect is therefore of order 1\,\%; it only
+really changes the longest-running events.
+
+\paragraph{One primary, few pixels.} A SIAB with a single primary is fitted the same way; $K$ is not set to one.\src{\dec{90}.}
+With fewer than $\CMinRecv$ pixels to measure $K$ on, $K = 1$ and $\delta = 0$, the library as built.\src{\tool{\XRh:\LnFewRecv}.}
+Before 20 November this was mostly a SIAB whose only primary was saturated with a floor run that had no template
+(Section~\ref{sec:sat}).
+
+\subsection{Primaries one at a time}
+\label{sec:stages}
+The primaries enter in stages. Stage $m$ fits the $m$ brightest primaries; the fainter ones are left out of the fit entirely.
+Stage $m$ starts from stage $m-1$'s $K$, $\delta$ and times. The last stage, with all $M$ primaries, gives the SIAB's $K_S$,
+$\delta_S$ and every pixel's $A_i$, $t_i$.\src{\tool{\XRh:\LnStage}; \dec{77}.}
+
+\subsection{Several SIABs in one quadrant}
+\label{sec:order}
+Crosstalk also crosses from one SIAB into the other three of its quadrant. When a quadrant has several SIABs with primaries
+on the raw traces, the first (the trigger SIAB, else the one with the brightest primary) is fitted on the raw traces. After
+it, a provisional quadrant fit (the fit of Section~\ref{sec:quad}, one pass, with only the SIABs fitted so far) gives a
+provisional $K_Q$ and $\delta_Q$, measured on every other pixel of the quadrant. The traces of the SIABs still waiting are
+cleaned of the fitted SIABs' quadrant crosstalk, $\times$ that $K_Q$, and their primaries are chosen again on the cleaned
+traces, by the same rule (Section~\ref{sec:prim}). The SIAB with the brightest cleaned primary is fitted next, on its
+cleaned traces; the provisional fit is then repeated with it included, and so on. A SIAB left without primaries after the
+cleaning gets no fit of its own and is flagged; its pixels are corrected in the quadrant step.\src{\tool{\XRh:\LnCleanPrim},
+\tool{\XRh:\LnQuadProv}, \tool{\XRh:\LnCleanCall}; \dec{105}.}
+
+This is the order since 18 November. Before, the later SIABs kept the primaries chosen on the raw traces and the provisional
+fit left their pixels out, so that in a quadrant where every SIAB had primaries it had no pixels to measure $K_Q$ on and used
+$K_Q = 1$ (Section~\ref{sec:openprov}); the runs of this note were made that way.\src{\dec{87}, \dec{88}, \dec{92}.} On the
+development events the change lowered the mean rms/noise of the $\CpLostN$ SIABs that lose their raw primaries from
+$\CpLostBase$ to $\CpLostNew$, and the quadrants that do not converge from $\CpQncBase$ to $\CpQncNew$ of
+$\CpQAll$.\src{\tool{devset\_v4clean/compare\_vs\_devset\_v4base.txt}, summary lines; \dec{105}.}
+
+\subsection{The quadrant step}
+\label{sec:quad}
+When all SIABs of a quadrant are fitted, $K_Q$ and $\delta_Q$ are fitted once more, now with all of them. The pixels used are
+those that receive crosstalk from another SIAB of the quadrant; saturated pixels are left out.\src{\tool{\XRh:\LnQuadRecv}.}
+From each, its own SIAB's crosstalk ($\times K_S$, delayed $\delta_S$) is subtracted first and held fixed. Then the fit of
+eq.~(\ref{eq:model}) is made with $K_Q$ and $\delta_Q$ in place of $K$ and $\delta$, each pixel again with its own $A_i$ and
+$t_i$. Written out, every such pixel $i$ is modelled as
+\begin{equation}
+  y_i(n) - s_i\,Z^{\rm own}_i(n;\delta_i) = A_i\,P_i(10n - t_i) + K_Q\,Z^Q_i(n;\delta_Q),
+  \label{eq:quad}
+\end{equation}
+\begin{equation}
+  Z^Q_i(n;\delta_Q) = \sum_{j} X^Q_{ji}\bigl(10(n - \delta_Q) - t_j\bigr),
+  \qquad
+  X^Q_{ji}(u) =
+  \begin{cases}
+    A_j\,T^Q_{ji}(u) & \text{$j$ not saturated,}\\[2pt]
+    C^{(m_j)}_{ji}(u) & \text{$j$ saturated ($t_j = t^{1/2}_j$),}
+  \end{cases}
+  \label{eq:ZQ}
+\end{equation}
+where
+\begin{itemize}
+  \item the sum runs over the primaries $j$ of the \emph{other} SIABs of the quadrant, never over those of pixel $i$'s own
+        SIAB;\src{\tool{\XRh:\LnRebuildQ}.}
+  \item $T^Q_{ji}(u)$ is the library's quadrant template (case~2, \texttt{quadrant}) from primary $j$ into pixel $i$, per ADC of
+        $A_j$. It is used at any amplitude, so the predicted quadrant crosstalk grows in proportion to
+        $A_j$;\src{\tool{../library/ACCESS.md:\LnAccQuad}; \tool{fitNsource.h:\LnCaseQ}; \tool{\XRh:\LnTermAt}.}
+  \item $C^{(m)}_{ji}(u)$ is the library's template for a saturated primary whose trace sits at the ADC floor for $m$ = 1--4
+        samples (cases 3--6), already in ADC; $m_j$ is the number of primary $j$'s raw samples at or below 1\ADC{} in samples
+        200--299, and its time origin $t^{1/2}_j$ is where its rising edge crosses half its height. Since 20 November a floor run
+        without a template for that pixel uses the next shorter run the pixel has, and 5 or more samples start at 4
+        (Section~\ref{sec:sat}); before, such a primary added nothing;\src{\tool{ACCESS.md:\LnAccSat}, \tool{ACCESS.md:\LnAccFloor},
+        \tool{ACCESS.md:\LnAccNoTpl}; \tool{fitNsource.h:\LnCaseQsat}.}
+  \item $u$ is in ns and $\delta_Q$ in samples (10\ns each), as in eq.~(\ref{eq:Z}); $A_j$ and $t_j$ are primary $j$'s amplitude
+        (ADC) and time (ns) from its SIAB's fit;
+  \item $Z^{\rm own}_i$ is eq.~(\ref{eq:Z}) for the primaries of pixel $i$'s own SIAB, with $s_i = K_S$ and $\delta_i = \delta_S$
+        for a pixel that is not a primary, and the factor and delay of the primaries' fit for a primary; it is zero for a
+        pixel of a SIAB without primaries;\src{\tool{\XRh:\LnQuadData}.}
+  \item for a primary, $A_i$ and $t_i$ are those of its SIAB's fit and stay fixed; for every other pixel they are fitted
+        together with $K_Q$.\src{\tool{\XRh:\LnQuadJoint}.}
+\end{itemize}
+$K_Q$ follows from eq.~(\ref{eq:K}) with $Z_i$ replaced by $Z^Q_i$ and $y_i$ by the left side of eq.~(\ref{eq:quad}).
+The delay $\delta_Q$ may range from $\SetDQminNs$ to
+$\SetDQmaxNs\ns$ ($\SetDQpoints$ points), wider than inside a SIAB, because the quadrant delays of the 9 November run piled
+up at $-10\ns$.\src{\tool{\XRh:\LnQuadStep}; \dec{77}, \dec{80}.}
+
+With two or more source SIABs in the quadrant, their primaries are fitted again on traces cleaned of $K_Q\times$ the other
+SIABs' crosstalk, with $K_S$ and $\delta_S$ held fixed. The quadrant step repeats up to $\SetMaxQRounds$ times with the same
+stop rule and the same 2-cycle stop. It starts from the last provisional $K_Q$.\src{\tool{\XRh:\LnQuadRefit}; \dec{80}.} How far $K_S$ would move after
+the quadrant step is logged, not applied.\src{\tool{\XRh:\LnKafterQ}.}
+
+\paragraph{The quadrant crosstalk of one pixel.} With the final $K_Q$ and $\delta_Q$, the crosstalk that pixel $i$ receives
+from the other SIABs of its quadrant, in ADC with the pulse pointing up, is the last term of eq.~(\ref{eq:quad}):
+\begin{equation}
+  \boxed{\;
+  \begin{aligned}
+    y^Q_i(n) &= K_Q\,Z^Q_i(n;\delta_Q) \\
+             &= K_Q \sum_{j\ \text{not saturated}} A_j\,T^Q_{ji}\bigl(10(n - \delta_Q) - t_j\bigr) \\
+             &\quad + K_Q \sum_{j\ \text{saturated}} C^{(m_j)}_{ji}\bigl(10(n - \delta_Q) - t^{1/2}_j\bigr)
+  \end{aligned}\;}
+  \label{eq:yQ}
+\end{equation}
+with the symbols of eq.~(\ref{eq:ZQ}). This is the $K_Q$ term of the correction, eq.~(\ref{eq:corr}): it is added to the raw
+trace.\src{\tool{\XRh:\LnApplyAdd}.} For an event in a corrected file, the inputs are in the CorrectedData fit text
+file:\src{Column lists \tool{CorrectedData/scripts/ApplyCorrections.cpp:\LnColsQuad},
+\tool{ApplyCorrections.cpp:\LnColsPixel}; the primaries' $A_j$, $t_j$ are the values the quadrant terms are built from,
+\tool{\XRh:\LnPrimOut}.} $K_Q$ and $\delta_Q$ as applied are the QUAD row's \texttt{scale} and \texttt{delay\_ns} (the
+same in every PIXEL row of the quadrant as \texttt{scale\_Q}, \texttt{delay\_Q\_ns}), the delay in ns, $=10\,\delta_Q$; $A_j$
+and $t_j$ are \texttt{A\_ADC} and \texttt{t\_ns} of the primaries' PIXEL rows (role 0; for a saturated primary \texttt{A\_ADC}
+is \texttt{nan} and \texttt{t\_ns} is $t^{1/2}_j$). The templates come from the library:\src{\tool{../library/CrosstalkTemplates.h:\LnLibPredict}.}
+{\footnotesize
+\begin{verbatim}
+#include "CrosstalkTemplates.h"                 // crosstalkSuppresion/library
+xtalk::Library lib;  lib.Open("CrosstalkTemplates_v1.root");
+// pixel i. KQ, dQ_ns: the QUAD row; A_j, t_j: primary j's PIXEL row; yQ[512] = 0
+for (int j : primaries) {
+  if (j/16 == i/16) continue;                   // own SIAB: not quadrant crosstalk
+  int cs = saturated(j) ? xtalk::Library::SatCase(m_j)    // -1 = no template
+                        : xtalk::kQuadrant;
+  if (cs < 0) continue;
+  for (int n = 0; n < 512; n++)                 // A_j is ignored when saturated
+    yQ[n] += KQ * lib.Predict(j, cs, i, 10.0*n - dQ_ns, t_j, A_j);
+}
+\end{verbatim}}
+The sum takes only primaries $j$ of other SIABs than pixel $i$'s ($\lfloor j/16\rfloor \ne \lfloor i/16\rfloor$) in the same
+quadrant: for a saturated primary the same case also holds the template into its own SIAB mates, which belongs to
+$Z^{\rm own}_i$, not to $y^Q_i$. For any other pair \texttt{Predict} returns 0.\src{\tool{ACCESS.md:\LnAccSat};
+\tool{CrosstalkTemplates.h:\LnLibPredict}.}
+
+\subsection{The correction}
+\label{sec:corr}
+The prediction is in signal units (pulse up), and the raw traces have the pulse down, so the correction adds it:
+\begin{equation}
+  \mathrm{raw}_i'(n) = \mathrm{raw}_i(n) + s_i\,Z^{\rm own}_i(n;\delta_i) + K_Q\,Z^{Q}_i(n;\delta_Q),
+  \label{eq:corr}
+\end{equation}
+where $Z^{\rm own}$ is the crosstalk from the pixel's own SIAB and $Z^Q$ from the other SIABs of the quadrant.
+\begin{itemize}
+  \item A pixel of SIAB $S$ that is not a primary: $s_i = K_S$, $\delta_i = \delta_S$.
+  \item A primary: the other primaries' crosstalk with the factor and delay of its own fit; never its own pulse.
+  \item A pixel of a SIAB without primaries, in a quadrant with primaries: only the $K_Q$ term.
+  \item Quadrants without primaries are untouched.
+\end{itemize}
+Samples of a saturated primary that sit at the ADC floor are kept as read.\src{\tool{\XRh:\LnApply},
+\tool{\XRh:\LnApplyAdd}, \tool{\XRh:\LnSatFloor}.}
+
+\subsection{The first samples of a trace: no correction}
+\label{sec:edge}
+The readout's first sample of every raw trace sits about $\EgDipQuiet\ADC$ below the pedestal, with or without light
+nearby; from the second sample on the trace is within $\EgDipRest\ADC$ of the pedestal.\src{\tool{edgecheck/startDip\_20241023\_0432.txt},
+part (1): mean of pedestal minus sample over $\EgQuietN$ pixel traces in quiet SIABs of the 20241023 04:32:12 file
+(\texttt{edgecheck/startDip.C}).} The templates averaged this dip into their first bins, so removing the crosstalk also
+raises samples 0 to about 8 of the corrected non-primary pixels, on average by $\EgLiftA$ to $\EgLiftC\ADC$ (more in events
+with more primaries); the samples with the pulses are not touched, and no correction is made for
+this.\src{\tool{edgecheck/startDip\_20241023\_0432.txt}, part (2): stored minus raw sample 0 over the changed non-primary
+pixels of that file in \path{CorrectedData/TestDay_cleanprim}; \dec{112}.} Over the test night it moved the pedestal (mean of
+samples 0--\CPedLast) by more than 5\ADC{} in $\EgOverFive$ of the $\EgRows$ fitted pixels, by at most $\EgMax\ADC$, which is
+why CorrectedData's pedestal check fails on a few pixels of some files (Section~\ref{sec:cdnight}).\src{\tool{edgecheck/night\_pedestal\_shift.txt}
+(\texttt{night\_pedestal\_shift.sh} on \path{TestDay_cleanprim/20241023/CrosstalkFit}).}
+
+%=====================================================================================================
+\section{Checks}
+\label{sec:checks}
+\begin{itemize}
+  \item \textbf{The old method is still inside the new code.} With the switches for the old rules, the model reproduces the
+        12 November single-SIAB results exactly: $\RegSame$ of 16 test events identical.\src{\tool{regress\_v5/compare.txt}.}
+  \item \textbf{The closed form of $K$} agrees with the full solution of the normal equations on $\ChkN$ fits to
+        $\ChkMax$.\src{\tool{dev/test3.log}.}
+  \item \textbf{The scan} read the same $\ScanRead$ events and stored the same old candidates as the scan of 12 November, night
+        by night; all $\ScanForced$ events of the old lists were stored.\src{\tool{logs/check\_scan\_all.txt:1-3}.}
+  \item \textbf{The batch} wrote every event it was given, with no error lines; the $\ListDev$ dev-set events it contains are
+        identical to their separate runs.\src{\tool{logs/R7c\_report.txt}.}
+  \item \textbf{The 2-cycle stop} stopped only fits that, without it, ran to the round cap without converging
+        ($\CyStopsCap$ of $\CyStopsN$; Section~\ref{sec:fit}).
+  \item \textbf{CorrectedData}: Sections~\ref{sec:cdnight} and \ref{sec:cdtest}.
+\end{itemize}
+
+%=====================================================================================================
+\section{Results on cosmic events}
+\label{sec:results}
+The summary plots cover the $\RsUniEv$ events of the uniform sample (Section~\ref{sec:events}): $\RsUniS$ SIABs with
+primaries ($\RsUniSlone$ with a single primary) and $\RsUniQ$ quadrants.\src{\tool{decisionplots/decision\_numbers.txt:5}.
+Plots: \path{decisionplots/AllSignalDecisionPlots.pdf}, made by \path{decisionplots/MakeAllSignalPlots.C} from the batch tables.}
+$\RsUniSnc$ SIABs ($\RsUniSncPct\,\%$) and $\RsUniQnc$ quadrants ($\RsUniQncPct\,\%$) did not converge.
+
+\subsection{How close to the noise}
+The measure of success is the rms of a pixel's trace after the correction, over the fit window, divided by its own noise
+$\sigma_i$ from the same event. A ratio of one means only noise is left. Table~\ref{tab:rms} and Figs.~\ref{fig:rms}
+give it per event class.
+
+\begin{table}[H]
+\centering\small
+\caption{Median rms before and after the correction, and the pixels' own noise (ADC), per event class (uniform sample).
+SIAB: the non-primary pixels of the SIABs with primaries. Quadrant: the pixels of the SIABs without primaries in quadrants
+with primaries. Last columns: median of after/noise. Source: \tool{decisionplots/decision\_numbers.txt}, ``page 2/3'' lines.}
+\label{tab:rms}
+\begin{tabular}{c rrrrr rrrrr}
+\toprule
+ & \multicolumn{5}{c}{SIAB pixels} & \multicolumn{5}{c}{quadrant pixels} \\
+\cmidrule(lr){2-6}\cmidrule(lr){7-11}
+class & $N$ & before & after & noise & after/noise & $N$ & before & after & noise & after/noise \\
+\midrule
+\input{figures/tab_rms.tex}
+\end{tabular}
+\end{table}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/dp/page02_rms_per_class.png}\\[4pt]
+\includegraphics[width=\textwidth]{figures/dp/page03_rms_over_noise.png}
+\caption{Top: rms before (raw) and after the correction, with the pixels' own noise in grey, per event class. Bottom: rms after
+divided by the own noise; SIABs with $\ge 2$ primaries and with one primary are drawn separately, quadrants below. Uniform
+sample of $\RsUniEv$ events.}
+\label{fig:rms}
+\end{figure}
+
+\subsection{Compared with the earlier methods}
+\label{sec:resold}
+The same SIABs and quadrants were corrected by the earlier methods, so they can be compared one by one (Fig.~\ref{fig:old}).
+Against the multi-SIAB method of 12--13 November at $482\ADC$, the new method is better in $\OmSmsBet$ SIABs and worse in
+$\OmSmsWor$; the median rms/noise drops from $\OmSmsOld$ to $\OmSmsNew$. Against the single-SIAB method of 12 November
+(\texttt{pages\_v5}) the SIABs are slightly worse ($\OmSvOld \to \OmSvNew$); the new rule makes more pixels primaries, so the
+two methods measure the rms on different pixels.\src{\tool{decisionplots/decision\_numbers.txt}, ``page 4'' lines; \dec{95}, item (1).}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/dp/page04_rms_new_vs_old.png}\\[4pt]
+\includegraphics[width=\textwidth]{figures/dp/page07_K_new_vs_old.png}
+\caption{The new method against the earlier ones on the same SIABs and quadrants (all $\RsAllEv$ cosmic events). Top:
+rms/noise after the correction, new vs old. Bottom: the fitted $K_S$ and $K_Q$, new vs old.}
+\label{fig:old}
+\end{figure}
+
+\subsection{The factors $K_S$ and $K_Q$}
+Figure~\ref{fig:K} shows the fitted factors per event class and against the brightness of the primaries;
+Table~\ref{tab:kbright} gives the medians. Above about 1000\ADC{} both $K_S$ and $K_Q$ are near one. Below it they drop:
+$K_S$ to about $\KbTrLow$ in the trigger SIAB and $\KbOtLow$ in the other SIABs, $K_Q$ to about $\KbQLow$. Their fit errors there
+are small, so these low values are measured, not noise (Section~\ref{sec:openK}).
+
+\begin{table}[H]
+\centering\small
+\caption{Median $K$ against the brightest primary's raw amplitude (uniform sample), with the number $N$ of SIABs or quadrants,
+and the share of SIABs whose $\delta_S$ ends at the edge of its range. Source: \tool{decisionplots/decision\_numbers.txt},
+``page 6'' and ``page 9'' lines.}
+\label{tab:kbright}
+\begin{tabular}{l rr rr rr rr}
+\toprule
+brightest primary & \multicolumn{2}{c}{$K_S$, trigger SIAB} & \multicolumn{2}{c}{$K_S$, other SIABs} & \multicolumn{2}{c}{$K_Q$} &
+\multicolumn{2}{c}{$\delta_S$ at the edge} \\
+(ADC) & median & $N$ & median & $N$ & median & $N$ & \% & $N$ \\
+\midrule
+\input{figures/tab_kbright.tex}
+\end{tabular}
+\end{table}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/dp/page05_K_per_class.png}\\[4pt]
+\includegraphics[width=\textwidth]{figures/dp/page06_K_vs_brightness.png}
+\caption{Top: $K_S$ and $K_Q$ per event class. Bottom: $K_S$ in the trigger SIAB, in the other SIABs, and $K_Q$, against the
+brightest primary's raw amplitude (upper row), and their fit errors (lower row); black points are the medians per bin.}
+\label{fig:K}
+\end{figure}
+
+\subsection{Delays}
+The delay inside a SIAB, $\delta_S$, ends at the edge of its $\pm10\ns$ range in $\RsUniSedgePct\,\%$ of the SIABs: in
+$\EdgeLowPct\,\%$ of those whose brightest primary is under 1000\ADC, but in only $\EdgeHighPct\,\%$ above. The quadrant delay
+ends at its edge in $\RsUniQedgePct\,\%$ of the quadrants (Fig.~\ref{fig:delay}).\src{\tool{decisionplots/decision\_numbers.txt}:
+``uniform'' line and ``page 9'' lines.}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/dp/page09_delays.png}
+\caption{The fitted delays $\delta_S$ and $\delta_Q$, and how often they end at the edge of their ranges.}
+\label{fig:delay}
+\end{figure}
+
+\subsection{The pixels' own signals}
+Because every pixel now has its own amplitude $A_i$, light next to the primaries is no longer treated as crosstalk. For the
+non-primary pixels the median $A_i/\sigma_i$ lies between $\OwnMedLo$ and $\OwnMedHi$ per class; $\OwnInLo$--$\OwnInHi\,\%$ of
+them are within $\pm3\sigma_i$ of zero, and $\OwnNegLo$--$\OwnNegHi\,\%$ are below $-3\sigma_i$, i.e.\ over-subtracted.
+The rest is light around the primaries.\src{\tool{decisionplots/decision\_numbers.txt}, ``page 8'' lines.}
+
+\subsection{By night}
+Figure~\ref{fig:night} shows the results night by night over all $\RsAllEv$ cosmic events. $K_S$ in the trigger SIAB and $K_Q$
+stay stable from October 2024 to November 2025; the SIAB rms/noise spreads more after about July 2025.\src{\dec{95}, item (5).}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/dp/page10_by_night.png}
+\caption{Results by night (all cosmic events): $K$, rms/noise, events not converged and trigger fallbacks.}
+\label{fig:night}
+\end{figure}
+
+%=====================================================================================================
+\section{Two example events}
+\label{sec:examples}
+\paragraph{One SIAB, four primaries (\texttt{20241122\_021734\_0000\_E10}).} All four primaries are in the trigger SIAB S2.
+The fit settles in every stage; the SIAB's other pixels go from an rms of 108 to 41\ADC{} against a noise of 40\ADC{}, and the
+quadrant's other pixels from 55 to 37\ADC{} against 36\ADC.\src{\tool{devset\_v3/devset\_table.txt}, rows of this event;
+pages in \path{devset_v3/event_20241122_021734_0000_E10/}.} Figure~\ref{fig:ex10} shows the camera and the $K$ fit.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/ex/E10_camera_before_after.png}\\[4pt]
+\includegraphics[width=0.49\textwidth]{figures/ex/E10_ksum_S2.png}\hfill
+\includegraphics[width=0.49\textwidth]{figures/ex/E10_kquad_Q2.png}
+\caption{Event \texttt{20241122\_021734\_0000\_E10}. Top: camera before, after on the same scale, after on its own scale, and
+after with the primaries unmasked (boxes: primaries; orange: SIAB with primaries, ``T'' = trigger SIAB; black: quadrant);
+below each, the traces. Bottom left: the joint fit of SIAB S2: (a) $\chi^2/\mathrm{ndf}$ against the delay, (b) $K$ against
+the delay, (c) $K$ after every round and stage, (d) the pixels' own signals $A_i$. Bottom right: the same for quadrant Q2.}
+\label{fig:ex10}
+\end{figure}
+
+\paragraph{Two SIABs in one quadrant (\texttt{20241221\_020803\_0000\_E5}).} The trigger SIAB S15 holds one primary of
+$\ExFiveSFifteen\ADC$; SIAB S14 holds one primary of $\ExFiveSFourteen\ADC$. S14 is fitted on traces cleaned of S15's quadrant
+crosstalk. S15 gets $K_S = 1.07$, S14 $K_S = 0.15$, in line with the low $K$ of weak primaries in Table~\ref{tab:kbright}.\src{\path{devset_v3/event_20241221_020803_0000_E5/summary.txt};
+\tool{devset\_v3/devset\_table.txt}, rows of this event.}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/ex/E5_camera_before_after.png}\\[4pt]
+\includegraphics[width=0.49\textwidth]{figures/ex/E5_ksum_S15.png}\hfill
+\includegraphics[width=0.49\textwidth]{figures/ex/E5_ksum_S14.png}
+\caption{Event \texttt{20241221\_020803\_0000\_E5}. Top: camera pages as in Fig.~\ref{fig:ex10}. Bottom: the joint $K$ fit of
+the trigger SIAB S15 (left) and of S14, fitted after it on cleaned traces (right).}
+\label{fig:ex5}
+\end{figure}
+
+%=====================================================================================================
+\section{Flasher events}
+\label{sec:flashes}
+In a flash nearly every pixel is bright, so nearly every pixel becomes a primary and a SIAB is fitted in up to 16 stages.
+Entries of the \texttt{HLED} tree have no trigger record, so their trigger SIAB is always the brightest pixel's.\src{\dec{86};
+fallback: \tool{logs/R9a.out:\CdAHLEDLine}.}
+On the $\RsHlEv$ flasher events the correction does not help: the rms after stays $\HlRms$ times the noise for the SIABs, the
+median $K_S$ is $\HlKS$ and $K_Q$ $\HlKQ$, and $\RsHlSncPct\,\%$ of the SIABs and $\RsHlQncPct\,\%$ of the quadrants do not
+converge (Fig.~\ref{fig:hled}).\src{\tool{decisionplots/decision\_numbers.txt}, ``HLED'' and ``page 12'' lines.}
+
+They are also expensive: each flash takes $\CsFlMin$--$\CsFlMax$ minutes of CPU, against a few seconds for a cosmic event
+(Section~\ref{sec:cdcost}). Since 17 November CorrectedData does not correct flasher events at all
+(Section~\ref{sec:cdnow}).
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/dp/page12_HLED.png}
+\caption{The $\RsHlEv$ flasher events: rms before and after with the own noise (grey), rms after/noise, $K_S$, $K_Q$, and the
+number of primaries per flash.}
+\label{fig:hled}
+\end{figure}
+
+%=====================================================================================================
+\section{Corrected data files: CorrectedData}
+\label{sec:cd}
+CorrectedData is a separate step, like event cleaning: it reads a merged file and writes a new one,
+\texttt{Merged\_cr\_<name>.root}, with the crosstalk removed.\src{\dec{81}, \dec{96};
+\path{CorrectedData/README.md}.} It calls the model as one function, \texttt{CorrectCrosstalk}, which takes an entry's raw
+traces and trigger record and returns the corrected traces and the fit.\src{\tool{CorrectedData/scripts/ApplyCorrections.cpp:\LnCdFn};
+\dec{101}.} Since 23 November it runs the current model, with the saturated-template fallback and the 2-cycle stop (md5
+\texttt{\ModelMDcopy}; \texttt{\XRh} itself: \texttt{\ModelMDnow}).\src{\path{CorrectedData/scripts/crosstalk/allsignal/CrosstalkRemoval.h},
+md5 by \texttt{make\_numbers.sh}; \dec{113}.} Since 27 November the copy also has the weak-primary switch, off by default
+(Section~\ref{sec:weak}).\src{\dec{122}, \dec{125}; \tool{CorrectedData/run\_script.sh:\LnRsWeak}.}
+
+\paragraph{Two formats.} Since 16 November the new file keeps the traces exactly like the raw ones: integers in ADC, pedestal
+near 3800, a pulse dipping towards zero, only with the crosstalk subtracted. Event cleaning reads them like raw files and applies
+the flasher factor and the gain itself. The fit results go to a separate text file.\src{\tool{CorrectedData/scripts/CorrectedUnits.h:\LnCuNewStored};
+\path{CorrectedData/README.md}.} Since 1 December CorrectedData can also apply the flasher factor and the gain itself, to the
+crosstalk-corrected entries only, and write whole photoelectrons to \texttt{Merged\_cr\_fc\_pe\_<name>.root}; by default it
+removes the crosstalk only (switch \texttt{CD\_PHASES}).\src{\tool{CorrectedData/run\_script.sh:\LnRsPhases}; \dec{127}.}
+The first two test files were made the day before in a first format, which stored the
+traces calibrated and the fit results as trees in the same file (\texttt{Merged\_fc\_cr\_}); Sections~\ref{sec:cdold}
+and~\ref{sec:cdcost} describe that format, because it is what those tests checked. Its code is kept in
+\path{CorrectedData/scripts/backup_20261116_PEformat/}.
+
+\subsection{What is done to each entry today}
+\label{sec:cdnow}
+Every entry of every tree with an \texttt{Events} branch goes through these steps:
+\begin{enumerate}
+  \setcounter{enumi}{-1}
+  \item \textbf{Bad configuration and dead pixels.} In a ``cookie'' entry one of two fixed sets of 20 channels gives no
+        signal while the rest of the camera works (a flash then looks like a chocolate-chip cookie). Such an entry, with at
+        least $\BcMin$ channels of a set below \CFlat\ADC{} rms in samples $\BcFirst$--$\BcLast$, is a bad camera
+        configuration: it is marked \texttt{isGood} = false and stored as read. In every other entry a dead pixel (rms
+        below \CFlat\ADC{} in samples 0--\CPedLast, the model's own flat test) has its trace set to 0 at all samples and is
+        listed in the branch \texttt{deadPixels}.\src{\tool{CorrectedData/scripts/BadChannels.h:\LnBcConst}, sets
+        \tool{BadChannels.h:\LnBcSetA}; \dec{108}, \dec{109}.}
+  \item \textbf{Bias.} The bias of an entry is its own, the mean of its high-voltage record rounded to 0.1\,V. Entries at
+        44.0\,V and 41.5\,V can be corrected, and $\FdAlsoV$\,V counts as 44.0\,V. An entry at $\FdBadV$\,V is bad: it is
+        marked \texttt{isGood} = false and stored as read. An entry at any other bias, or without a record, is stored as
+        read.\src{\tool{CorrectedData/scripts/FlasherDivision.h:\LnFdBias}, \tool{FlasherDivision.h:\LnFdAlso},
+        \tool{FlasherDivision.h:\LnFdBad}; \tool{ApplyCorrections.cpp:\LnCdBadBias}; \dec{120}, \dec{124}.}
+  \item \textbf{Flash or not.} An entry of any tree is a flash when its camera mean (the pulse amplitude averaged over
+        the 256 pixels) reaches the cut. At 44.0\,V the cut is $\CdFrac$ times the night's 44\,V flash level, the mean of
+        the flasher calibration's 44\,V flash histogram; the fraction is provisional. At 41.5\,V it is the calibration's fixed 41.5\,V
+        cut, $\FdCutOld\ADC$, and $\FdCutNew\ADC$ from night $\FdCutDate$ on.\src{\tool{FlasherDivision.h:\LnFdCutLow}.} A night whose calibration file has no
+        such histogram is refused, unless its flasher did not work.\src{\tool{FlasherDivision.h:\LnFdRule}, refusal
+        \tool{FlasherDivision.h:\LnFdRefuse}; fraction \tool{ApplyCorrections.cpp:\LnCdFrac}; \dec{104}.} An entry below the
+        cut is a \emph{dim flash} when its brightest pixel is less than $\FdDimRff$ times the camera mean and the camera mean
+        is at least $\FdDimFff\ADC$ (at 41.5\,V: $\FdDimRfo$ times and $\FdDimFfo\ADC$): a flash lights the camera evenly, a
+        shower only a few pixels.\src{\tool{FlasherDivision.h:\LnFdDim}, values \tool{FlasherDivision.h:\LnFdDimVal}; \dec{129}.}
+  \item \textbf{Nights whose flasher did not work}: both flasher maps are 1 in every pixel, or the night is on the list
+        \path{DataAnalysis/data_lists/bad_flasher_nights.txt}. Such a night has no flash cut: every entry outside the
+        \texttt{Test} tree is a flasher event, and a \texttt{Test} entry is a flasher event only if it is a dim
+        flash.\src{\tool{FlasherDivision.h:\LnFdNoFl}, list \tool{FlasherDivision.h:\LnFdBadList},
+        \tool{FlasherDivision.h:\LnFdNoFlCode}; \dec{128}, \dec{130}.}
+  \item \textbf{Flasher events are not corrected}: a flash or a dim flash in any tree, an \texttt{HLED} entry below the cut
+        with no pixel at or above $\FdLitADC\ADC$, and every \texttt{HLED} entry of a file without \texttt{Test} entries (the
+        camera's warm-up, marked \texttt{isGood} = false) are stored as read. An \texttt{HLED} entry below the cut with a
+        pixel at or above $\FdLitADC\ADC$ is a shower and is judged like a \texttt{Test}
+        entry.\src{\tool{FlasherDivision.h:\LnFdClassify}, \tool{FlasherDivision.h:\LnFdCode}; lit pixel
+        \tool{FlasherDivision.h:\LnFdLit}; warm-up \tool{FlasherDivision.h:\LnFdWarm}, \tool{ApplyCorrections.cpp:\LnCdWarm};
+        \dec{101}, \dec{102}, \dec{119}, \dec{120}.}
+  \item \textbf{Every other entry} at 44.0 or 41.5\,V goes through \texttt{CorrectCrosstalk}, with no time limit. 41.5\,V
+        entries are corrected since 27 November (\texttt{CD\_ONLY44} $= 0$, the default; $= 1$ corrects only 44.0\,V
+        entries).\src{\tool{FlasherDivision.h:\LnFdOnly}, \tool{ApplyCorrections.cpp:\LnCdOnlyDef};
+        \tool{ApplyCorrections.cpp:\LnCdMaxSec}; \dec{104}, \dec{117}, \dec{120}.}
+  \item \textbf{Flags}: four branches per entry, \texttt{isCrosstalkCorrected}, \texttt{isFlasherCalApplied} (false
+        everywhere: the traces stay raw ADC), \texttt{isFlasherEvent} and \texttt{isGood}, next to \texttt{deadPixels}.\src{\dec{101};
+        \path{CorrectedData/README.md}.}
+\end{enumerate}
+The fit goes to the text file, one row per entry, SIAB, quadrant and fitted pixel. The SIAB and quadrant rows end with
+\texttt{two\_cycle\_stop}, and a 2-cycle stop is not counted as ``not converged''.\src{\tool{ApplyCorrections.cpp:\LnCdCycCol},
+\tool{ApplyCorrections.cpp:\LnCdNotConv}; \dec{113}.} After a run the saturated-template suggestion of
+Section~\ref{sec:sat} is written next to the resource summary. A merged file that is empty, truncated, not closed or
+unreadable is skipped: nothing is written and the job ends without an error.\src{\tool{CorrectedData/run\_script.sh:\LnRsSkip}
+(\texttt{scripts/input\_ok.sh}); \dec{126}.} Whole nights run on HTCondor on the lab machine, one merged file per job, or with
+Slurm on PACE Phoenix, several files per array task (\path{CorrectedData/README.md}, \path{CorrectedData/slurm/README.md}).
+
+\subsection{The test night 20241023}
+\label{sec:cdnight}
+All $\TdFiles$ files of 23 October 2024 ($\TdGB$\,GB) were corrected on HTCondor with the model of 18 November (before the
+fallback and the 2-cycle stop). Of $\TdEntries$ entries, $\TdFlash$ were flasher events and $\TdCorr$ were corrected, in
+$\TdCpuH$ CPU hours ($\TdCpuGB$ CPU seconds per GB of input), with at most $\TdPeakMB$\,MB of memory per
+job.\src{\tool{CorrectedData/TestDay\_cleanprim/resources/summary.txt} (\texttt{condor/resources.sh}).} The flash cut
+separates the entries cleanly: the night's 44\,V flash level is $\TdLevel\ADC$, every corrected entry lies below
+$\TdMaxCorr$ of it and every flash above $\TdMinFlash$.\src{\tool{TestDay\_cleanprim/20241023/plots/FlashCut\_20241023.txt}.}
+The cost sits in few entries: $\TdOverTen$ entries ($\TdOverTenPct\,\%$) need more than 10\,s each and take
+$\TdOverTenCpu\,\%$ of the CPU; the longest took $\TdLargest$\,s.\src{\tool{TestDay\_cleanprim/20241023/plots/SlowEvents\_20241023.txt};
+\tool{FlashCut\_20241023.txt}.} $\TdChkPass$ files pass every check; in the other $\TdChkPed$ the only failing check is the
+pedestal check, because of the first samples (Section~\ref{sec:edge}).\src{\path{TestDay_cleanprim/20241023/checks/*.check}.}
+
+CorrectedData corrects a night only if its flasher calibration has the 44\,V flash level or its flasher did not work, and
+refuses the other nights, their 41.5\,V entries included (Section~\ref{sec:cdnow}). On 20 November $\CcRun$ of the $\CcAll$
+nights with merged files had the level.\src{\tool{CorrectedData/FlashLevels/CalibrationCoverage/README.txt}; refusal
+\tool{FlasherDivision.h:\LnFdRefuse}.}
+
+\subsection{What was done to each event in the first format}
+\label{sec:cdold}
+Every entry of every tree with an \texttt{Events} branch (\texttt{Test}, \texttt{HLED}, \texttt{Forced}, \texttt{BiFocal}) goes
+through two steps:
+\begin{enumerate}
+  \item crosstalk removal on the raw traces (Section~\ref{sec:method});\src{\tool{backup\_20261116\_PEformat/ApplyCorrections.cpp:\LnCorrect}.}
+  \item calibration of every sample with event cleaning's arithmetic, using the flasher factor $f_i$ of the night and the gain
+        $g_i$ of the same entry:\src{\tool{backup\_20261116\_PEformat/CorrectedUnits.h:\LnStored}; arithmetic of ExACT's
+        \texttt{CEvent::SetAmplitudeValuesTimeBin}; gain per entry: \dec{94}.}
+        \begin{equation}
+          \mathrm{stored}_i(n) = \mathrm{round}\Bigl(\CStoredPerPE \cdot \frac{\mathrm{ped}_i - x_i(n)}{f_i\,g_i}\Bigr),
+          \label{eq:stored}
+        \end{equation}
+        with $x_i$ the corrected trace and $\mathrm{ped}_i$ the mean of its first $\CPedSamples$ samples.
+\end{enumerate}
+The traces stay integers, now in units of $\CStoredUnit$~PE, with the signal positive and the pedestal near zero; divide by
+$\CStoredPerPE$ for PE. A pixel without a usable $f_i$ or $g_i$ is set to zero. Every other branch and tree is copied
+unchanged.\src{\dec{94}.}
+
+Each file also gets a tree \texttt{CrosstalkFit} (and \texttt{CrosstalkFit\_<tree>} for the other trees), whose entry $i$
+belongs to entry $i$ of the data tree. It holds the trigger SIAB, the primaries, every pixel's $A_i$ and $t_i$, every SIAB's
+$K_S$ and $\delta_S$, every quadrant's $K_Q$ and $\delta_Q$, flags and the time taken. A text object \texttt{Corrections}
+records the order of the steps, the units, the input files, the settings and the md5 sums of the code.\src{Branch table:
+\path{CorrectedData/README.md}.}
+
+\subsection{Tests}
+\label{sec:cdtest}
+When the model copy was brought up to date on 23 November, the new copy with the fallback and the 2-cycle stop switched off
+reproduced the old one exactly on the 23 October 2024 test file: the traces of $\McEntries$ entries and $\McValues$ text
+values are identical. With both switched on all $\McPass$ checks pass, the development event included (against the same
+model's own run), and $\McDiffEnt$ entry differs from the old copy, one where an inner stage stopped on a
+2-cycle.\src{\path{CorrectedData/TestRuns/model31a5_20261123/} (\texttt{README.md}, \texttt{check\_*.txt}); \dec{113}.}
+
+In the first format two files were corrected: one of 3 June 2026 ($\CdATestN$ cosmic + $\CdAHLEDN$ flasher entries) and one of 23 October 2024
+($\CdBTestN$ + $\CdBHLEDN$).\src{\tool{logs/R9a.out:\CdATestLine}, \tool{logs/R9b.out:\CdBTestLine}. 23 October replaced
+12 October, whose flasher file cannot be read, \dec{96}.}
+\begin{itemize}
+  \item The stored PE at event cleaning's peak sample equals what ExACT's own calibration gives on the corrected traces, on
+        $\CdAChkN$ pixel-entries, to $\CdAChkMax$~PE (the rounding of eq.~\ref{eq:stored}).\src{\tool{logs/R9a.out:\CdAChkLine}.}
+  \item On the second file all $\CkPass$ checks pass ($\CkFail$ fail): entry counts, every other branch byte for byte, untouched
+        pixels equal raw $\times$ calibration ($\CkSamples$ million samples), and the dev-set event in this file equals its
+        separate run to $\CkDevA\ADC$.\src{\tool{logs/R9b\_check.txt:\CkDevLine}; \path{CorrectedData/check_script.sh}.}
+\end{itemize}
+
+\subsection{Cost}
+\label{sec:cdcost}
+Almost all CPU goes to flashes. In the 23 October file the entries split cleanly by their number of primaries: none has
+between 65 and 191. The $\CsBTestFlN$ \texttt{Test} entries and $\CsBHledFlN$ \texttt{HLED} entries with 192 or more
+primaries (whole-camera flashes) take $\CsBTestFlPct\,\%$ and $\CsBHledFlPct\,\%$ of the CPU, about
+$\CsBTestFlMean$\,s each. The $\CsBTestLowN$ entries with up to 16 primaries take $\CsBTestLowMean$\,s each on
+average.\src{\path{Writeup/build/cost_split.txt} (\path{Writeup/CostSplit.C} on the two output files).} In the 3 June file the
+$\CdAHLEDN$ flashes took $\CdAHLEDCpuH$ CPU-hours, the $\CdATestN$ cosmic events $\CdATestCpu$\,s.\src{\tool{logs/R9a.out:\CdAHLEDLine}.}
+
+This is why flasher events are not corrected since 17 November (Section~\ref{sec:cdnow}); a whole test night has been
+corrected since (Section~\ref{sec:cdnight}).
+
+\subsection{Estimated run times}
+\label{sec:cdtime}
+Table~\ref{tab:runtime} gives the estimated time, in hours, to correct the 44.0\,V data on OSPool and on Phoenix with its two
+queues (QOS), inferno and embers, as estimated on 25 November. Only files whose bias, rounded to 0.1\,V, is 44.0\,V are
+counted, as CorrectedData decided then; since 27 November it also corrects 41.5\,V entries (Section~\ref{sec:cdnow}), which
+the table leaves out.\src{Bias: \path{runtime_chart/hvcensus.txt} (\texttt{hvcensus.py}, InfluxDB
+\texttt{TDFiles}, \texttt{DataInfo.hvValues1}, the file's mean); sizes: \path{runtime_chart/merged_sizes_20261125.txt} (every
+\texttt{Merged\_*.root} in \path{MergedData/Output}, \RtSizeDate); results: \tool{runtime\_chart/numbers44.txt}
+(\texttt{runtime\_chart/make\_runtime44.py}).} The CPU time per GB of input was measured on 20241023 and the first half of
+20241024: $\RtPhxRateLo$--$\RtPhxRateHi$\,s on Phoenix and $\RtLabRateLo$--$\RtLabRateHi$\,s on the lab machine, whose rate
+is used for OSPool.\src{\tool{runtime\_chart/make\_runtime\_table.py}, \texttt{INPUTS} \texttt{phx\_rate\_lo}, \texttt{phx\_rate\_hi},
+\texttt{rate\_lo}, \texttt{rate\_hi}, with their sources (\path{CorrectedData/TestDay_cleanprim/resources/summary.txt},
+\path{CorrectedData/Output/<night>/logs/*.time}); the same model as the run-time slide \path{runtime_chart/RuntimeEstimates.pdf}.}
+\begin{itemize}[itemsep=1pt, topsep=2pt]
+  \item \textbf{OSPool:} $\RtCores$ cores; the CPU time is multiplied by $\RtOspOver$ for mixed CPUs, evictions and job
+        start-up. The files go out from \path{/projects} through this machine ($\RtNasLo$--$\RtNasHi$\,MB/s) and the outputs
+        come back the same way. The time is the longer of transfer and computing, plus the slowest file and the queue.
+  \item \textbf{Phoenix inferno} (charged to the group's credits): up to $\RtInfTasks$ tasks at once, each correcting
+        $\RtInfSlots$ files at once from $\RtInfGB$\,GB of input. Every data set of the table fits in one such array, so the time
+        is that of one task, the same in all three rows.
+  \item \textbf{Phoenix embers} (free, can be preempted): $\RtEmbSlots$ one-file jobs at once, plus a rerun with a longer
+        walltime of the files cut off at the first one.\src{\tool{make\_runtime\_table.py}, \texttt{INPUTS} \texttt{cores\_main},
+        \texttt{ospool\_overhead}, \texttt{nas\_slow}, \texttt{nas\_fast}, \texttt{xfer\_factor}, \texttt{ospool\_tail},
+        \texttt{inf\_tasks}, \texttt{inf\_slots}, \texttt{inf\_gb\_task}, \texttt{inf\_tail}, \texttt{emb\_slots}, \texttt{emb\_tail},
+        and \texttt{estimate()}; Phoenix limits in \path{CorrectedData/slurm/phoenix.cfg}.}
+\end{itemize}
+Not included: the wait in the Phoenix queue, setting up OSPool, and reruns of failed files. Files with no bias in the database
+yet are not counted: $\RtNoBiasN$ files, $\RtNoBiasGB$\,GB, nearly all from nights since October 2026. On 25 November only
+nights with a 44\,V flash level could be corrected (Section~\ref{sec:cdnight}); they hold $\RtLvlGB$\,GB of the 44.0\,V data of the last
+row.\src{\tool{runtime\_chart/numbers44.txt}, ``All data'' line; flash-level nights \path{runtime_chart/level44_nights.txt}.}
+
+\begin{table}[htbp]
+\centering\small
+\input{figures/tab_runtime44.tex}
+\caption{Estimated time to correct the 44.0\,V files with the model of 25 November, in hours (low--high). 1 week = nights
+20241022--28; Oct 2024 -- Dec 2025 = nights 20241001--20251231; all data = every night in \texttt{MergedData/Output} on
+\RtSizeDate. Nights = nights with 44.0\,V files. OSPool with $\RtCores$ cores. Section~\ref{sec:cdtime} gives the
+assumptions.}
+\label{tab:runtime}
+\end{table}
+
+%=====================================================================================================
+\section{What is open}
+\label{sec:open}
+
+\subsection{$K$ depends on the primaries' brightness}
+\label{sec:openK}
+Below about 1000\ADC{} the fitted factors drop well below one (Table~\ref{tab:kbright}), with small fit errors. One reading,
+not yet checked: in the trigger SIAB, the library's crosstalk prediction is linear in the amplitude below $\LibSplit\ADC$ and may
+over-predict weak primaries; in the other SIABs, many ``primaries'' just above $\SetPrimADC\ADC$ are largely the crosstalk of
+a brighter SIAB.\src{\dec{95}, item (2); \dec{89}, item (3).} Options: a check of the library's linearity below 1000\ADC, or
+a rule that fits $K$ and $\delta$ only above a brightness and uses fixed values below.
+
+\subsection{Delays at the edge of their range}
+Half of the SIABs with a brightest primary under 1000\ADC{} have $\delta_S$ at $\pm10\ns$, the edge of the range
+(Table~\ref{tab:kbright}). For weak primaries the delay is poorly constrained.
+
+\subsection{The provisional $K_Q = 1$ (fixed on 18 November)}
+\label{sec:openprov}
+In the runs of this note, in a quadrant where every SIAB had primaries, the provisional $K_Q$ after the first SIAB had no
+pixels to be measured on and was set to one. This happened in $\ProvOne$ of $\ProvAll$ provisional cleanings. The final $K_Q$ of those
+quadrants has a median of $\PvKQone$ (other quadrants $\PvKQfit$), so the cleaning at one removes about $\PvOver$ times too much.
+The SIABs cleaned this way end at a median rms/noise of $\PvRmsOne$, against $\PvRmsFit$ after a fitted provisional $K_Q$
+(Fig.~\ref{fig:prov}).\src{\tool{decisionplots/decision\_numbers.txt}, ``page 11'' lines; \dec{92}.} Since 18 November the
+provisional $K_Q$ is measured on every other pixel of the quadrant (Section~\ref{sec:order}); on the development events no
+provisional fit is left without pixels.\src{\dec{105}.}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/dp/page11_provisional_KQ1.png}
+\caption{SIABs cleaned with a provisional $K_Q$ fixed to one, against those cleaned with a fitted provisional $K_Q$ and the
+quadrants' first SIABs: rms/noise, $K_S$, and the final $K_Q$ (all cosmic events).}
+\label{fig:prov}
+\end{figure}
+
+\subsection{Saturated primaries: long floor runs}
+\label{sec:opensat}
+When a missing template is built is settled: it is suggested once $\SgMin$ new events want it, and never built
+automatically (Section~\ref{sec:sat}). Still open:
+\begin{itemize}
+  \item \textbf{Floor runs of five or more} use a run-4 (or shorter) template, which is shorter than the real pulse; they also
+        count as run 4 when a template is built. With
+        floor run 5 the fallback lowered the rms of every SIAB of the quadrant in 20241228 E20 and 20250128 E22. With floor
+        run 8, in 20250503 E2, the first crosstalk peak is removed but the later lobes are not, and the SIAB's other primary,
+        P190 (778\ADC{} raw), gets a fitted amplitude of $-595\ADC$ (798\ADC{} without the fallback for long
+        runs).\src{\texttt{dev/satfallback/ex5\_sf2} and \texttt{ex5\_sf1}, each event's \texttt{summary.txt} and
+        \texttt{pixels.txt}; \dec{107}.} $\SfBatchSeven$ of the $\SfBatchFive$ long floor runs in the cosmic events have seven
+        or more samples at the floor.\src{\tool{satfallback/satfallback\_numbers.txt}, ``batch'' line.}
+  \item \textbf{The floor run counts every sample at the floor} in samples \CFloorFirst--\CFloorLast, not only consecutive
+        ones.\src{\tool{multiprimary/fitNsource.h:\LnSatEdge}.} A trace that hits the floor again and again therefore gets a
+        long floor run. In the development event 20250726 E102 (65 primaries, a train of pulses in the trigger SIAB) P4 and P8
+        have floor runs of 71 and 44 and now get the run-3 template; that event does not converge with or without
+        it.\src{\tool{satfallback/satfallback\_numbers.txt}, ``changed'' lines; \texttt{dev/satfallback/devset\_sf2}, the
+        event's \texttt{summary.txt}.} Whether such traces should be treated as saturated pulses at all is open.
+\end{itemize}
+
+\subsection{Flasher events and the flash cut}
+\label{sec:openflash}
+Flasher events are no longer corrected (Section~\ref{sec:cdnow}). Open: the cut at $\CdFrac$ of the night's 44\,V flash level
+is provisional, although it separates the test night cleanly (Section~\ref{sec:cdnight}); and on 20 November only $\CcRun$
+of $\CcAll$ nights had that level in their flasher calibration, so the others, apart from nights whose flasher did not work,
+need the calibration rerun before they can be corrected.
+
+\subsection{41.5\,V data (closed on 27 November)}
+\label{sec:open415}
+The method was developed and tested on 44.0\,V data and is applied to the 41.5\,V data too.\src{\dec{117}.} The three
+questions of the note of 25 November are answered: \texttt{CD\_ONLY44} is 0 by default since 27 November, so 41.5\,V entries
+are corrected; they keep the calibration's fixed 41.5\,V flash cut, with the dim-flash rule below it (Section~\ref{sec:cdnow});
+and a night without a 44\,V flash level is still refused as a whole, its 41.5\,V entries included, unless its flasher did not
+work.\src{\dec{120}, \dec{128}, \dec{129}; \tool{FlasherDivision.h:\LnFdOnly}, \tool{FlasherDivision.h:\LnFdRefuse}.}
+
+\subsection{Smaller items}
+\label{sec:opensmall}
+\begin{itemize}
+  \item The template suggestion of CorrectedData (\texttt{SatTemplateSuggest.sh}) still prints build commands for the
+        earlier home folder; since the move a rebuild runs in \path{crosstalkSuppresion/templates/}
+        (Section~\ref{sec:sat}). CorrectedData was not changed by the move.\src{\tool{CorrectedData/scripts/SatTemplateSuggest.sh:\LnSgXT}.}
+  \item $\RsUniSncPct\,\%$ of SIABs and $\RsUniQncPct\,\%$ of quadrants do not converge (cosmic, uniform sample).
+  \item The trigger SIAB falls back to the brightest pixel's in $\FbATwoPct\,\%$ of cosmic events, because the cell's SIAB has
+        no pixel above $\SetPrimADC\ADC$; a rule based on the trigger threshold could replace it.\src{\dec{82}.}
+  \item $\CyKsCap$ SIAB stages of the $\CyEv$ random cosmic events still end at the round cap: the 2-cycle stop only
+        catches a clean swing between two values.\src{\tool{dev/cyclestop/timing\_summary.txt}, ``time300 rounds''.}
+  \item Event cleaning does not yet skip entries with \texttt{isGood} = false or know about dead pixels
+        (\path{event_cleaning/TimeWalkCleaning/TODO.md}).\src{\dec{109}.}
+  \item The scan of every night for a third set of cookie channels stopped on 20 November with $\CkDone$ nights done and
+        $\CkOpen$ unfinished.\src{\path{allsignal/cookie/scan_full/nights/}, unfinished nights end in \texttt{.tmp}.}
+\end{itemize}
+
+%=====================================================================================================
+\section{Files and how to rebuild}
+\label{sec:files}
+Everything below is in \path{DataAnalysis/crosstalkSuppresion/} on Cedar (paths relative to its \texttt{allsignal/}, as in the
+footnotes) and, without run outputs, on GitHub (\texttt{aotte6/Trinity}, branch \texttt{crosstalk-cedar}). Machine paths
+(containers, raw data, logs, the LaTeX container) are set in one file, \path{crosstalkSuppresion/paths.sh}. The note is rebuilt
+on the lab machine with \texttt{Writeup/make\_writeup.sh}, with a Kerberos ticket for \path{/projects}; the run outputs it reads
+are listed in \path{crosstalkSuppresion/logs/notesources_20261204/sources.txt}.
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{5.2cm} >{\raggedright\arraybackslash}p{9.8cm}}
+\toprule
+file & what \\
+\midrule
+\endhead
+\texttt{\XRh} & the model (md5 \texttt{\ModelMDnow}) \\
+\texttt{applyAllSignal.C}, \texttt{run\_batchAllSignal.sh} & pages and tables for lists of events \\
+\texttt{AllSignalPages.h} & the per-event pages \\
+\texttt{scanAllSignal.C}, \texttt{run\_scanAllSignal.sh} & the scan \\
+\texttt{decisionplots/} & summary plots (\texttt{run\_MakeAllSignalPlots.sh}) \\
+\texttt{satfallback/} & the saturated-template fallback: \texttt{tally\_satfallback.sh} (count the logged fallbacks),
+  \texttt{make\_numbers\_satfallback.sh} (the numbers of Section~\ref{sec:sat}), \texttt{census\_run5to4.sh}, \texttt{README.txt} \\
+\texttt{dev/cyclestop/} & the 2-cycle stop tests: \texttt{check\_stops.sh} (each stop against the same fit without it),
+  \texttt{timing\_compare.sh} (time and rounds), \texttt{README.txt} \\
+\texttt{edgecheck/} & the first samples of corrected traces: \texttt{startDip.C}, \texttt{night\_pedestal\_shift.sh},
+  \texttt{EdgeArtefact.pdf}, \texttt{README.txt} \\
+\texttt{CorrectedData/} & the apply step (\texttt{run\_script.sh}, \texttt{check\_script.sh}, \texttt{README.md}), whole nights
+  with \texttt{condor/} or \texttt{slurm/}, the template suggestion \texttt{scripts/SatTemplateSuggest.sh}; the first format in
+  \texttt{scripts/backup\_20261116\_PEformat/} \\
+\texttt{../lowamp/weak100/}, \texttt{dev/weak/} & the $\WkADC$--$\SetPrimADC\ADC$ templates and their builder, not used
+  (Section~\ref{sec:weak}); the regression of the switch \\
+\texttt{../runtime\_chart/} & the run-time estimates of Section~\ref{sec:cdtime} (\texttt{make\_runtime44.py},
+  \texttt{make\_runtime\_table.py}; \texttt{hvcensus.py} reads the lab machine's database) \\
+\texttt{../paths.sh} & every machine path of the folder \\
+\path{../.backup/crosstalkremoval_20261202/} & the archive of the earlier home folder \path{~/crosstalkremoval}, Cedar only \\
+\texttt{Writeup/make\_writeup.sh} & rebuilds this note and the flowchart: numbers, figures, LaTeX \\
+\texttt{Writeup/make\_numbers.sh} & every number, setting and code line of the note \\
+\texttt{Writeup/make\_changes.sh} & the copy of this note with the changes since an earlier version marked \\
+\texttt{Writeup/Flowchart\_tikz.tex} & the flowchart (Fig.~\ref{fig:flow}) \\
+\bottomrule
+\end{longtable}
+
+\begin{thebibliography}{9}
+\addcontentsline{toc}{section}{References}
+\bibitem{XT}
+Trinity Demonstrator analysis note, ``Measuring and removing electronic crosstalk. Trinity Demonstrator: calibration
+with single-pixel muons'', Implementation concept v2.1, November 3, 2026, 4 pages. File
+\path{crosstalkSuppresion/docs/trinity_crosstalk_implementation-2.pdf}.
+\bibitem{MS}
+``Removing crosstalk when several pixels of one SIAB are bright'', note of 13 November 2026,
+\path{crosstalkSuppresion/multiprimary/Writeup/MultiSourceCrosstalk.pdf}.
+\end{thebibliography}
+
+\end{document}

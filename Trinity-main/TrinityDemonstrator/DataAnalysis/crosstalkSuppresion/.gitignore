@@ -1,0 +1,21 @@
+# crosstalkSuppresion: folders and files that exist on Cedar but are not in git
+.backup/
+backups/
+overlays/
+tests/
+templates/pools_backup/
+library/*.root
+# the library's 256 build folders and overview pages (on Cedar only); a rebuild's output
+library/PrimaryPixel*/
+library/*.pdf
+library/alltemplates_png/
+templates/library/
+# outputs of the template decision pages (code + README.txt in git)
+templates/decisionplots/*/
+# logs of runs (paths.sh XT_LOGS); only the README is in git
+/logs/*
+!/logs/README.md
+# ROOT ACLiC build files
+*.so
+*.d
+*_ACLiC_dict_rdict.pcm

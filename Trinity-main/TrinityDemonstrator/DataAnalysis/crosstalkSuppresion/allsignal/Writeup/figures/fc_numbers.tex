@@ -1,0 +1,586 @@
+% figures/fc_numbers.tex - written by make_numbers.sh 2026-12-04 12:25:13; do not edit
+\def\SetPrimADC{240}% AS_PRIMADC, R9b.out model settings
+\def\SetPrimFrac{0.2}% AS_PRIMFRAC, R9b.out model settings
+\def\SetDSmin{-1}% AS_DSMIN, R9b.out model settings
+\def\SetDSmax{1}% AS_DSMAX, R9b.out model settings
+\def\SetDQmin{-2}% AS_DQMIN, R9b.out model settings
+\def\SetDQmax{1}% AS_DQMAX, R9b.out model settings
+\def\SetDStep{0.1}% AS_DSTEP, R9b.out model settings
+\def\SetMaxRounds{20}% AS_MAXROUNDS, R9b.out model settings
+\def\SetMaxQRounds{5}% AS_MAXQROUNDS, R9b.out model settings
+\def\SetTolK{0.001}% AS_TOLK, R9b.out model settings
+\def\SetTolA{0.1}% AS_TOLA, R9b.out model settings
+\def\SetTolT{0.01}% AS_TOLT, R9b.out model settings
+\def\SetLoneKone{0}% AS_LONEK1, R9b.out model settings
+\def\SetSeqClean{1}% AS_SEQCLEAN, R9b.out model settings
+\def\SetTrigRule{0}% AS_TRIGRULE, R9b.out model settings
+\def\SetStages{1}% AS_STAGES, R9b.out model settings
+\def\SetPrimPct{20}% 100 x AS_PRIMFRAC
+\def\SetDSminNs{-10}% 10 x AS_DSMIN
+\def\SetDSmaxNs{+10}% 10 x AS_DSMAX
+\def\SetDQminNs{-20}% 10 x AS_DQMIN
+\def\SetDQmaxNs{+10}% 10 x AS_DQMAX
+\def\SetDStepNs{1}% 10 x AS_DSTEP (unsigned)
+\def\SetDQpoints{31}% delta_Q grid points
+\def\SetDSpoints{21}% delta_S grid points
+\def\CPedLo{3000}% CrosstalkRemoval.h:120
+\def\CPedHi{4100}% CrosstalkRemoval.h:120
+\def\CFlat{3}% CrosstalkRemoval.h:120
+\def\CMinRecv{4}% CrosstalkRemoval.h:122
+\def\CWinLo{-50}% CrosstalkRemoval.h:121
+\def\CWinHi{700}% CrosstalkRemoval.h:121
+\def\CPedLast{99}% CrosstalkRemoval.h:308
+\def\CWzero{230}% fit2primary.h:44
+\def\CWone{250}% fit2primary.h:44
+\def\CFloor{1}% fit2primary.h:48
+\def\CTstep{0.25}% fit2primary.h:46
+\def\CTrange{10}% kScan x kStep, fit2primary.h:46
+\def\CStoredPerPE{1000}% CorrectedUnits.h:21
+\def\CStoredUnit{0.001}% 1/kStoredPerPE
+\def\CPedSamples{100}% CorrectedUnits.h:22
+\def\LnPrep{300}% CrosstalkRemoval.h: void Prep(){
+\def\LnTrigger{317}% CrosstalkRemoval.h: void Trigger(const std::vector<Int_t>& roi){
+\def\LnPrimPI{351}% CrosstalkRemoval.h: void PrimariesPI(){
+\def\LnRun{876}% CrosstalkRemoval.h: void Run(const std::vector<Int_t>& roi){
+\def\LnQuadLoop{900}% CrosstalkRemoval.h: for(QuadFit& Q : R.quads){
+\def\LnFitSIAB{581}% CrosstalkRemoval.h: void FitSIABNew(SIABFit& Sf, const std::vector<double>& tr){
+\def\LnStage{586}% CrosstalkRemoval.h: for(int m = S.stages ? 1 : M; m <= M; m++){
+\def\LnFitSources{594}% CrosstalkRemoval.h: F = fitN::FitSources(lib, tr.data(), init, true, K, 0, fit2p::kMaxSatIter, 6, d);
+\def\LnSIABJoint{595}% CrosstalkRemoval.h: Kf = SIABJoint(Sf, F, leftOut, tr, K, d, fixK, true, rv);
+\def\LnStopS{599}% CrosstalkRemoval.h: const bool same = !movedSet && fabs(Kf.K - K) < S.tolK
+\def\LnJointK{422}% CrosstalkRemoval.h: KFit JointK(std::vector<Recv>& rv
+\def\LnClean{637}% CrosstalkRemoval.h: void CleanTrace(SIABFit& Sf, bool multi, double KQ, double dQ, std::vector<double>& tr){
+\def\LnCleanCall{905}% CrosstalkRemoval.h: CleanTrace(Sf, true, Sf.cleanK, Sf.cleanD, tr);
+\def\LnQuadProv{664}% CrosstalkRemoval.h: void QuadProvisional(QuadFit& Q, int nIn){
+\def\LnQuadJoint{644}% CrosstalkRemoval.h: KFit QuadJoint(QuadFit& Q, double K0, double d0, bool fixK, std::vector<Recv>& rv){
+\def\LnQuadStep{678}% CrosstalkRemoval.h: void QuadStepNew(QuadFit& Q){
+\def\LnQuadRefit{692}% CrosstalkRemoval.h: Sf.F = fitN::FitSources(lib, tr.data(), Init(Sf.prim), true, Sf.K.K, 0, fit2p::kMaxSatIter, 6, Sf.K.d); }
+\def\LnKafterQ{721}% CrosstalkRemoval.h: after the quadrant step (logged only)
+\def\LnApply{857}% CrosstalkRemoval.h: void Apply(){
+\def\LnApplyAdd{869}% CrosstalkRemoval.h: R.corrected[c*NS + n] = raw[c*NS + n] + P.xOwn[n] + P.xQ[n];
+\def\LnNoPrim{885}% CrosstalkRemoval.h: if(R.siabs.empty()){ R.ok = true; R.corrected = raw; return; }
+\def\LnApplyQuad{860}% CrosstalkRemoval.h: P.role = fi >= 0 ? kMate : kQuad; P.scaleQ = Q.scQ; P.delayQ = Q.dQ;
+\def\LnSettings{135}% CrosstalkRemoval.h: double primADC = 240, primFrac = 0.20;
+\def\LnModelCorrect{935}% CrosstalkRemoval.h: Result Correct(const std::vector<std::vector<Int_t>>& tr, const std::vector<Int_t>& roi, const Settings& s){
+\def\LnCuNewStored{7}% CorrectedUnits.h: stored(n) = lround( x(n) )
+\def\LnProcess{116}% ApplyCorrections.cpp: void Process(xtr::Model& M, const xtr::Settings& set
+\def\LnCorrect{117}% ApplyCorrections.cpp: const xtr::Result r = M.Correct(in.tr, in.roi, set);
+\def\LnStoredUse{131}% ApplyCorrections.cpp: o.tr[c][n] = cdu::Stored(pedA, x[n], f, g);
+\def\LnStored{33}% CorrectedUnits.h: inline Int_t  Stored(double ped, double x, double f, double g)
+\def\LnCuPE{32}% CorrectedUnits.h: inline double PE(double ped, double x, double f, double g)
+\def\LnKerr{467}% CrosstalkRemoval.h: K.Kerr = fixK ? 0 : (Abest > 0 ? scale/sqrt(Abest) : NAN);
+\def\LnNdf{436}% CrosstalkRemoval.h: const int ndf = nr*nw - 2*K.nFree - (fixK ? 0 : 2);
+\def\LnWeight{404}% CrosstalkRemoval.h: r.w = 1.0/pow(std::max(1.0, rms[c]), 2);
+\def\LnKx{459}% CrosstalkRemoval.h: Kx = fixK ? 1.0 : (As > 0 ? Bs/As : NAN);
+\def\LnDEdge{465}% CrosstalkRemoval.h: K.dEdge = !fixK && (gBest == g0 || gBest == g1) && g0 != g1;
+\def\LnFewRecv{502}% CrosstalkRemoval.h: const bool few = (int)rv.size() < kMinRecv;
+\def\LnPrimTrig{346}% CrosstalkRemoval.h: if(t >= 0 && yv[t] >= S.PrimThr()) for(int c = PPS*s;
+\def\LnPrimOther{347}% CrosstalkRemoval.h: else for(int c = PPS*s; c < PPS*(s + 1); c++) if(use[c] && (sat[c] || yv[c] > S.PrimThr())) P.push_back(c);
+\def\LnFbOne{321}% CrosstalkRemoval.h: if(!valid){ R.trigFallback = 1;
+\def\LnFbTwo{329}% CrosstalkRemoval.h: R.trigFallback = 2; R.trigSIAB = top >= 0 ? top/PPS : -1; }
+\def\LnSatFloor{868}% CrosstalkRemoval.h: if(satSrc && raw[c*NS + n] <= fit2p::kFloorADC){ P.floorKept++; continue; }
+\def\LnProvFix{665}% CrosstalkRemoval.h: const bool fixK = Q.nSrc == 1 && S.loneK1;
+\def\LnHeaderK{51}% CrosstalkRemoval.h: //        K = sum_i w_i (<y_i,Z_i>
+\def\LnCuStored{6}% CorrectedUnits.h: stored(n) = lround( 1000 * (ped - x(n)) * (1/f) * (1/g) )
+\def\LnScanCap{18}% scanAllSignal.C: Stored: up to AS_CAP (5) per night
+\def\LnScanForced{19}% scanAllSignal.C: 3  forced events MS_FORCELIST
+\def\LnScanClass{140}% scanAllSignal.C: if(C.nSIAB == 0) C.set = -1;
+\def\ScanCap{5}% scanAllSignal.C header: AS_CAP
+\def\LnHdrRecv{45}% CrosstalkRemoval.h: 3  SIAB fit (AS_SIGNALS 1). For every receiver i
+\def\LnHdrModel{47}% CrosstalkRemoval.h: y_i(n) = A_i P_i(10 n - t_i) + K Z_i(n; delta),
+\def\LnHdrTimes{52}% CrosstalkRemoval.h: Times t_i: xtalk::FitPrimary's grid
+\def\LnConstPed{120}% CrosstalkRemoval.h: const double kPedLo = 3000
+\def\LnConstWin{121}% CrosstalkRemoval.h: const double kResFirst = -50
+\def\LnFtW{44}% fit2primary.h: const int    kW0 = 230
+\def\LnFtFloor{48}% fit2primary.h: const double kFloorADC = 1;
+\def\LnFtScan{46}% fit2primary.h: const int    kScan = 40
+\def\LnPedRange{309}% CrosstalkRemoval.h: if(S.pedRange && (p < kPedLo || p > kPedHi)) continue;
+\def\LnCleanPrim{754}% CrosstalkRemoval.h: primary search on traces cleaned of
+\def\LnSatSetting{159}% CrosstalkRemoval.h: int    satFallback = 
+\def\LnSatFlag{258}% CrosstalkRemoval.h: _satrun" + std::to_string(q.nFloor)
+\def\LnSatCaseFor{72}% fitNsource.h: inline int SatCaseFor(
+\def\LnSatCall{171}% fitNsource.h: q.caseM = q.caseQ = SatCaseFor(lib, q.pix, q.nFloor);
+\def\LnLowStat{373}% buildtemplates_sat.C: if(LOWSTAT > 0 && nRunUsed[r] < LOWSTAT)
+\def\LnMaxRun{252}% buildtemplates_sat.C: // MAXRUN (Phase 4
+\def\LnSatEdge{123}% fitNsource.h: for(int n = fit2p::kFloorFirst; n <= fit2p::kFloorLast; n++) if(raw[n] <= fit2p::kFloorADC){ nFloor++;
+\def\CFloorFirst{200}% fit2primary.h:47
+\def\CFloorLast{299}% fit2primary.h:47
+\def\SfRunFourHave{140}% satfallback_numbers.txt census sat_run4 objects
+\def\SfRunFourOne{48}% satfallback_numbers.txt census sat_run4 one_event
+\def\SfRunFourBelowTen{134}% satfallback_numbers.txt census sat_run4 below10
+\def\SfRunThreeHave{254}% satfallback_numbers.txt census sat_run3 objects
+\def\SfRunThreeBelowTen{26}% satfallback_numbers.txt census sat_run3 below10
+\def\SfRunFourMissing{116}% satfallback_numbers.txt census run4_missing
+\def\SfRunFourMissHasThree{114}% satfallback_numbers.txt census with_run3
+\def\SfNoThreeFour{P211 and P221}% satfallback_numbers.txt census without_run3
+\def\SfMaxRun{4}% satfallback_numbers.txt builder (run_allpixels.sh)
+\def\SfLowStat{10}% satfallback_numbers.txt builder (run_allpixels.sh)
+\def\SfBuilderLine{35}% templates/run_allpixels.sh: REJSIGMA=6; REJMINPE=10; MAXRUN= line
+\def\SfBatchEv{3816}% satfallback_numbers.txt batch
+\def\SfBatchMiss{72}% satfallback_numbers.txt batch
+\def\SfBatchMissEv{70}% satfallback_numbers.txt batch
+\def\SfBatchFive{36}% satfallback_numbers.txt batch
+\def\SfBatchSeven{11}% satfallback_numbers.txt batch
+\def\SfRegZeroDiff{0}% satfallback_numbers.txt regress sf0
+\def\SfRegZeroTot{174}% satfallback_numbers.txt regress sf0 (files)
+\def\SfDevN{43}% satfallback_numbers.txt regress sf0 (events)
+\def\SfRegOneEv{1}% satfallback_numbers.txt regress sf1
+\def\SfRegTwoEv{2}% satfallback_numbers.txt regress sf2
+\def\CpLostN{32}% compare_vs_devset_v4base.txt P->- line
+\def\CpLostBase{2.05}% compare_vs_devset_v4base.txt P->- mean base
+\def\CpLostNew{1.22}% compare_vs_devset_v4base.txt P->- mean new
+\def\CpQncBase{30}% compare_vs_devset_v4base.txt quadrants not converged base
+\def\CpQAll{85}% compare_vs_devset_v4base.txt quadrants
+\def\CpQncNew{14}% compare_vs_devset_v4base.txt quadrants not converged new
+\def\LnAccLow{33}% ACCESS.md: | 0 `mates_low` |
+\def\LnAccQuad{35}% ACCESS.md: | 2 `quadrant` |
+\def\LnAccSat{36}% ACCESS.md: | 3–6 `sat_run1..4` |
+\def\LnAccNoTpl{45}% ACCESS.md: - **Floor runs of 5 or more samples.**
+\def\LnAccFloor{42}% ACCESS.md: - **Floor run and t_half (saturated source).**
+\def\LnQuadRecv{646}% CrosstalkRemoval.h: for(int c : quadPix[Q.q]){ if(!ok[c] || !use[c] || sat[c] || !nQt[c]) continue;
+\def\LnQuadData{651}% CrosstalkRemoval.h: dfull[n] -= sc*ZDel(zOwn[c], tOwn[c], n, dd);
+\def\LnRebuildQ{625}% CrosstalkRemoval.h: void RebuildQ(QuadFit& Q, int nIn = -1){
+\def\LnTermAt{268}% CrosstalkRemoval.h: inline double TermAt(const Term& x, double tns)
+\def\LnPrimOut{871}% CrosstalkRemoval.h: P.fitStep = 1; P.t = q.Origin();
+\def\LnCaseQ{169}% fitNsource.h: q.caseQ = q.weak ? (int)xtalk::kQuadWeak : (int)xtalk::kQuadrant;
+\def\LnCaseQsat{171}% fitNsource.h: q.caseM = q.caseQ = SatCaseFor(lib, q.pix, q.nFloor);
+\def\LnLibPredict{121}% CrosstalkTemplates.h: double Predict(int source, int cs, int receiver, double t_ns, double origin_ns, double A_ADC){
+\def\LnColsQuad{132}% ApplyCorrections.cpp: const char* kColsQuad  = "QUAD tree entry quadrant
+\def\LnColsPixel{134}% ApplyCorrections.cpp: const char* kColsPixel = "PIXEL tree entry pixel role
+\def\LibSplit{1500}% ACCESS.md mates_low split
+\def\LnAccPixels{18}% ACCESS.md: - **Pixels.** Source = the pixel with the big pulse
+\def\LnCamBin{130}% CrosstalkRemoval.h: inline void CamBin(int p, int& x, int& y){
+\def\LnQuadOf{131}% CrosstalkRemoval.h: inline int  QuadOf(int p){
+\def\LaySiabsOk{16}% camera_layout.txt
+\def\LaySrc{157}% camera_layout.txt source line
+\def\LaySrcSiab{9}% camera_layout.txt source line
+\def\LaySrcQuad{1}% camera_layout.txt source line
+\def\LayMates{15}% camera_layout.txt source line
+\def\LayQuadRest{48}% camera_layout.txt source line
+\def\LayOther{192}% camera_layout.txt source line
+\def\LaySrcQuadSiabs{8, 9, 12 and 13}% camera_layout.txt quadrant line
+\def\LnChkCorr{44}% CHECKLIST.md P157 correlation line
+\def\XtMates{0.135--0.170}% CHECKLIST.md P157 mates
+\def\XtMateNs{20}% CHECKLIST.md P157 mates delay
+\def\XtQuad{0.046--0.064}% CHECKLIST.md P157 quadrant
+\def\XtQuadNs{70--80}% CHECKLIST.md P157 quadrant delay
+\def\XtOutR{$-$0.19 and 0.23}% CHECKLIST.md P157 outside r
+\def\LnChkSat{132}% CHECKLIST.md P157 saturated line
+\def\XtOutK{0.007}% CHECKLIST.md P157 saturated outside |k|
+\def\ModelMDcopy{fdbe178b}% md5sum of CorrectedData's model copy
+\def\ModelMD{1201fe87}% R9b.out provenance
+\def\ModelMDnow{fdbe178b}% md5sum CrosstalkRemoval.h now
+\def\ScanNights{159}% check_scan_all.txt: 'nights: old' after 'old' #1
+\def\ScanRead{1946413}% check_scan_all.txt: 'events_read' after 'events_read' #1
+\def\ScanUnread{612}% check_scan_all.txt: 'events_read' after 'files_unreadable' #1
+\def\ScanForced{7097}% check_scan_all.txt: 'events_read' after 'stored' #1
+\def\ListCosmic{8765}% non-# lines of lists/cosmic.txt
+\def\ListHLED{584}% non-# lines of lists/hled.txt
+\def\ListDev{43}% non-# lines of lists/devset.txt
+\def\RsCosA{2124}% R7c_report.txt: 'pages_cosmic_tables written' after 'written' #1
+\def\RsCosB{1692}% R7c_report.txt: 'pages_cosmic_every4 written' after 'written' #1
+\def\RsUniEv{2192}% decision_numbers.txt: 'uniform: events' after 'events' #1
+\def\RsUniS{5730}% decision_numbers.txt: 'uniform: events' after 'SIABs' #1
+\def\RsUniSlone{2570}% decision_numbers.txt: 'uniform: events' after 'lone' #1
+\def\RsUniSnc{307}% decision_numbers.txt: 'uniform: events' after 'not_converged' #1
+\def\RsUniSedge{1749}% decision_numbers.txt: 'uniform: events' after 'dS_edge' #1
+\def\RsUniQ{3190}% decision_numbers.txt: 'uniform: events' after 'quadrants' #1
+\def\RsUniQnc{408}% decision_numbers.txt: 'uniform: events' after 'not_converged' #2
+\def\RsUniQedge{295}% decision_numbers.txt: 'uniform: events' after 'dQ_edge' #1
+\def\RsAllEv{3816}% decision_numbers.txt: 'all cosmic: events' after 'events' #1
+\def\RsAllS{10393}% decision_numbers.txt: 'all cosmic: events' after 'SIABs' #1
+\def\RsAllSlone{4740}% decision_numbers.txt: 'all cosmic: events' after 'lone' #1
+\def\RsAllSnc{548}% decision_numbers.txt: 'all cosmic: events' after 'not_converged' #1
+\def\RsAllSedge{3215}% decision_numbers.txt: 'all cosmic: events' after 'dS_edge' #1
+\def\RsAllQ{5709}% decision_numbers.txt: 'all cosmic: events' after 'quadrants' #1
+\def\RsAllQnc{698}% decision_numbers.txt: 'all cosmic: events' after 'not_converged' #2
+\def\RsAllQedge{581}% decision_numbers.txt: 'all cosmic: events' after 'dQ_edge' #1
+\def\RsHlEv{97}% decision_numbers.txt: 'HLED: events' after 'events' #1
+\def\RsHlS{1335}% decision_numbers.txt: 'HLED: events' after 'SIABs' #1
+\def\RsHlSlone{81}% decision_numbers.txt: 'HLED: events' after 'lone' #1
+\def\RsHlSnc{405}% decision_numbers.txt: 'HLED: events' after 'not_converged' #1
+\def\RsHlSedge{819}% decision_numbers.txt: 'HLED: events' after 'dS_edge' #1
+\def\RsHlQ{370}% decision_numbers.txt: 'HLED: events' after 'quadrants' #1
+\def\RsHlQnc{290}% decision_numbers.txt: 'HLED: events' after 'not_converged' #2
+\def\RsHlQedge{27}% decision_numbers.txt: 'HLED: events' after 'dQ_edge' #1
+\def\RsUniSncPct{5}% 100 x 307 / 5730
+\def\RsUniQncPct{13}% 100 x 408 / 3190
+\def\RsUniSedgePct{31}% 100 x 1749 / 5730
+\def\RsUniQedgePct{9}% 100 x 295 / 3190
+\def\RsHlSncPct{30}% 100 x 405 / 1335
+\def\RsHlQncPct{78}% 100 x 290 / 370
+\def\ClUZero{701}% decision_numbers.txt classes line: s/.*none\/0\/1\/2\/3 [0-9]+ ([0-9]+) [0-9]+ [0-9]+ [0-9]+;.*/\1/
+\def\ClUOne{659}% decision_numbers.txt classes line: s/.*none\/0\/1\/2\/3 [0-9]+ [0-9]+ ([0-9]+) [0-9]+ [0-9]+;.*/\1/
+\def\ClUTwo{298}% decision_numbers.txt classes line: s/.*none\/0\/1\/2\/3 [0-9]+ [0-9]+ [0-9]+ ([0-9]+) [0-9]+;.*/\1/
+\def\ClUThree{534}% decision_numbers.txt classes line: s/.*none\/0\/1\/2\/3 [0-9]+ [0-9]+ [0-9]+ [0-9]+ ([0-9]+);.*/\1/
+\def\FbUTwo{87}% decision_numbers.txt classes line: s/.*fallback uniform 0\/1\/2 [0-9]+ [0-9]+ ([0-9]+),.*/\1/
+\def\FbATwo{208}% decision_numbers.txt classes line: s/.*all cosmic ([0-9]+) [0-9]+ ([0-9]+); provisional.*/\2/
+\def\ProvAll{4684}% decision_numbers.txt classes line: s/.*provisional cleanings ([0-9]+) fixed1.*/\1/
+\def\ProvOne{786}% decision_numbers.txt classes line: s/.*fixed1 ([0-9]+).*/\1/
+\def\FbATwoPct{5}% 100 x 208 / 3816
+\def\OwnMedLo{0.52}% page 8 median A/sigma, lowest of 8 rows
+\def\OwnMedHi{1.46}% page 8 median A/sigma, highest of 8 rows
+\def\OwnInLo{70}% page 8 |A| < 3 sigma (%), lowest
+\def\OwnInHi{81}% page 8 |A| < 3 sigma (%), highest
+\def\OwnNegLo{4.0}% page 8 A < -3 sigma (%), lowest
+\def\OwnNegHi{7.5}% page 8 A < -3 sigma (%), highest
+\def\PvRmsFirst{1.155}% decision_numbers.txt: 'SIABs first/fitted-clean/fixed1-clean' after 'median' #1 part 1
+\def\PvRmsFit{1.106}% decision_numbers.txt: 'SIABs first/fitted-clean/fixed1-clean' after 'median' #1 part 2
+\def\PvRmsOne{1.236}% decision_numbers.txt: 'SIABs first/fitted-clean/fixed1-clean' after 'median' #1 part 3
+\def\PvKQone{0.625}% decision_numbers.txt: 'quadrants with a fixed-1 cleaning' after 'median' #1
+\def\PvKQfit{0.826}% decision_numbers.txt: fitted-cleaning quadrants' K_Q median
+\def\PvOver{1.6}% 1 / median final K_Q of quadrants with a K_Q = 1 cleaning
+\def\HlRms{2.096}% decision_numbers.txt: 'page 12 HLED' after 'median' #1
+\def\HlKS{0.451}% decision_numbers.txt: 'page 12 HLED' after 'median' #2
+\def\HlKQ{0.295}% decision_numbers.txt: 'page 12 HLED' after 'median' #3
+\def\OmSmsOld{1.430}% decision_numbers.txt: 'SIAB vs multisiab 482:' after 'median' #1
+\def\OmSmsNew{1.165}% decision_numbers.txt: 'SIAB vs multisiab 482:' after '->' #1
+\def\OmSmsBet{1409}% decision_numbers.txt: 'SIAB vs multisiab 482:' after 'better' #1
+\def\OmSmsWor{211}% decision_numbers.txt: 'SIAB vs multisiab 482:' after 'worse' #1
+\def\OmSvOld{1.188}% decision_numbers.txt: 'SIAB vs pages_v5:' after 'median' #1
+\def\OmSvNew{1.219}% decision_numbers.txt: 'SIAB vs pages_v5:' after '->' #1
+\def\KbTrLow{0.570}% decision_numbers.txt: 'page 6 K_S trigger SIAB all 700-1000 ADC' after 'median' #1
+\def\KbTrHigh{0.946}% decision_numbers.txt: 'page 6 K_S trigger SIAB all 2000-3000 ADC' after 'median' #1
+\def\KbOtLow{0.178}% decision_numbers.txt: 'page 6 K_S the other SIABs all 700-1000 ADC' after 'median' #1
+\def\KbOtHigh{0.971}% decision_numbers.txt: 'page 6 K_S the other SIABs all 2000-3000 ADC' after 'median' #1
+\def\KbQLow{0.282}% decision_numbers.txt: 'page 6 K_Q 500-700 ADC' after 'median' #1
+\def\KbQHigh{0.902}% decision_numbers.txt: 'page 6 K_Q 2000-3000 ADC' after 'median' #1
+\def\EdgeLowPct{53}% page 9: delta_S at grid end, brightest primary < 1000 ADC (%)
+\def\EdgeHighPct{4}% page 9: delta_S at grid end, brightest primary >= 1000 ADC (%)
+\def\RegSame{16}% regress_v5/compare.txt
+\def\ChkN{231}% dev/test3.log CHECK lines
+\def\ChkMax{1.3\times10^{-15}}% dev/test3.log largest |dK|
+\def\CdATestN{27}% R9a.out: Test entries
+\def\CdATestS{29}% R9a.out: Test SIABs
+\def\CdATestSnc{0}% R9a.out: Test SIABs not converged
+\def\CdATestQ{28}% R9a.out: Test quadrants
+\def\CdATestQnc{0}% R9a.out: Test quadrants not converged
+\def\CdATestFbOne{0}% R9a.out: Test fallback 1
+\def\CdATestFbTwo{0}% R9a.out: Test fallback 2
+\def\CdATestCpu{180}% R9a.out: Test CPU s
+\def\CdATestCpuH{0.1}% R9a.out: Test CPU h
+\def\CdATestWall{28}% R9a.out: Test wall s
+\def\CdATestLine{397}% R9a.out line
+\def\CdAHLEDN{97}% R9a.out: HLED entries
+\def\CdAHLEDS{1536}% R9a.out: HLED SIABs
+\def\CdAHLEDSnc{416}% R9a.out: HLED SIABs not converged
+\def\CdAHLEDQ{384}% R9a.out: HLED quadrants
+\def\CdAHLEDQnc{345}% R9a.out: HLED quadrants not converged
+\def\CdAHLEDFbOne{97}% R9a.out: HLED fallback 1
+\def\CdAHLEDFbTwo{0}% R9a.out: HLED fallback 2
+\def\CdAHLEDCpu{124314}% R9a.out: HLED CPU s
+\def\CdAHLEDCpuH{34.5}% R9a.out: HLED CPU h
+\def\CdAHLEDWall{6660}% R9a.out: HLED wall s
+\def\CdAHLEDLine{394}% R9a.out line
+\def\CdBTestN{383}% R9b.out: Test entries
+\def\CdBTestS{1627}% R9b.out: Test SIABs
+\def\CdBTestSnc{390}% R9b.out: Test SIABs not converged
+\def\CdBTestQ{683}% R9b.out: Test quadrants
+\def\CdBTestQnc{277}% R9b.out: Test quadrants not converged
+\def\CdBTestFbOne{0}% R9b.out: Test fallback 1
+\def\CdBTestFbTwo{153}% R9b.out: Test fallback 2
+\def\CdBTestCpu{97527}% R9b.out: Test CPU s
+\def\CdBTestCpuH{27.1}% R9b.out: Test CPU h
+\def\CdBTestWall{5346}% R9b.out: Test wall s
+\def\CdBTestLine{639}% R9b.out line
+\def\CdBHLEDN{97}% R9b.out: HLED entries
+\def\CdBHLEDS{505}% R9b.out: HLED SIABs
+\def\CdBHLEDSnc{125}% R9b.out: HLED SIABs not converged
+\def\CdBHLEDQ{190}% R9b.out: HLED quadrants
+\def\CdBHLEDQnc{92}% R9b.out: HLED quadrants not converged
+\def\CdBHLEDFbOne{97}% R9b.out: HLED fallback 1
+\def\CdBHLEDFbTwo{0}% R9b.out: HLED fallback 2
+\def\CdBHLEDCpu{31175}% R9b.out: HLED CPU s
+\def\CdBHLEDCpuH{8.7}% R9b.out: HLED CPU h
+\def\CdBHLEDWall{2045}% R9b.out: HLED wall s
+\def\CdBHLEDLine{640}% R9b.out line
+\def\CdAChkN{30845}% R9a.out: pixel-entries in the CEvent CHECK (all trees)
+\def\CdAChkMax{0.0005}% R9a.out: largest CEvent CHECK difference (PE)
+\def\CdAChkLine{379}% R9a.out line
+\def\CkPass{36}% R9b_check.txt PASS lines
+\def\CkFail{0}% R9b_check.txt FAIL lines
+\def\CkSamples{34.5}% R9b_check.txt untouched samples (millions)
+\def\CkDevA{0.0005}% R9b_check.txt dev-set max |dA| (ADC)
+\def\CkDevLine{17}% R9b_check.txt line
+\def\CsBTestFlN{72}% cost_split.txt: 'R9b CrosstalkFit bin 192-256' entries
+\def\CsBTestFlPct{98.7}% cost_split.txt: 'R9b CrosstalkFit bin 192-256' share_pct
+\def\CsBTestFlMean{1336.4}% cost_split.txt: 'R9b CrosstalkFit bin 192-256' mean_s
+\def\CsBHledFlN{25}% cost_split.txt: 'R9b CrosstalkFit_HLED bin 192-256' entries
+\def\CsBHledFlPct{99.1}% cost_split.txt: 'R9b CrosstalkFit_HLED bin 192-256' share_pct
+\def\CsBHledFlMean{1236.3}% cost_split.txt: 'R9b CrosstalkFit_HLED bin 192-256' mean_s
+\def\CsBTestMidN{0}% cost_split.txt: 'R9b CrosstalkFit bin 65-191' entries
+\def\CsBTestLowN{305}% cost_split.txt: 'R9b CrosstalkFit bin 0-16' entries
+\def\CsBTestLowMean{2.1}% cost_split.txt: 'R9b CrosstalkFit bin 0-16' mean_s
+\def\CsBTestSmN{6}% cost_split.txt: 'R9b CrosstalkFit bin 17-64' entries
+\def\CsBTestSmMean{110.5}% cost_split.txt: 'R9b CrosstalkFit bin 17-64' mean_s
+\def\CsAHledFlN{96}% cost_split.txt: 'R9a CrosstalkFit_HLED bin 192-256' entries
+\def\CsAHledFlMean{1294.9}% cost_split.txt: 'R9a CrosstalkFit_HLED bin 192-256' mean_s
+\def\CsATestMean{6.6}% cost_split.txt: 'R9a CrosstalkFit bin 0-16' mean_s
+\def\CsFlMin{21}% smallest mean flash time of the 3 samples, minutes
+\def\CsFlMax{22}% largest mean flash time of the 3 samples, minutes
+\def\RmsSLo{1.10}% page 2/3 SIAB after/noise, lowest class median
+\def\RmsSHi{1.22}% page 2/3 SIAB after/noise, highest class median
+\def\RmsQLo{1.09}% page 2/3 quadrant after/noise, lowest class median
+\def\RmsQHi{1.11}% page 2/3 quadrant after/noise, highest class median
+\def\ExFiveSFourteen{601}% E5 summary.txt S14 brightest raw ADC
+\def\ExFiveSFifteen{2132}% E5 summary.txt S15 brightest raw ADC
+\def\CycTolK{0.001}% CrosstalkRemoval.h:152
+\def\LnCycleSet{151}% CrosstalkRemoval.h: int    cycleStop = 1;
+\def\LnCycTol{152}% CrosstalkRemoval.h: double cycTolK = 
+\def\LnBtSampleZero{272}% buildtemplates.C: sample 0 sits ~40 ADC off
+\def\LnCycleTest{531}% CrosstalkRemoval.h: struct Cycle { bool found = false
+\def\LnCycleUse{609}% CrosstalkRemoval.h: if(cy.found){ cyc = true; kept = cy.keepPrev ? r - 1 : r;
+\def\LnCycleQuad{707}% CrosstalkRemoval.h: if(cy.found){ Q.cycled = true;
+\def\LnCycleFlag{249}% CrosstalkRemoval.h: _2cycle_stop"); else if(!S.converged)
+\def\CyEv{300}% timing_summary.txt time300 events
+\def\CyOff{5554}% timing_summary.txt time300 off_s
+\def\CyOn{5475}% timing_summary.txt time300 on_s
+\def\CyPct{1.4}% timing_summary.txt time300 change_pct (a decrease)
+\def\CyFlagEv{5}% timing_summary.txt time300 flagged_events
+\def\CyFlagOff{207.6}% timing_summary.txt time300 flagged_off_s
+\def\CyFlagOn{165.1}% timing_summary.txt time300 flagged_on_s
+\def\CyFlagPct{20}% timing_summary.txt time300 flagged_change_pct (a decrease)
+\def\CyRoundsOff{21704}% timing_summary.txt time300 rounds siab_off
+\def\CyRoundsOn{21360}% timing_summary.txt time300 rounds siab_on
+\def\CyRoundsPct{1.6}% 100 x (siab_off - siab_on) / siab_off
+\def\CyKsStops{29}% timing_summary.txt time300 ks_stops
+\def\CyKsCap{126}% timing_summary.txt time300 ks_at_cap
+\def\CyQStops{1}% timing_summary.txt time300 q_stops
+\def\CyKsN{4}% timing_summary.txt time300 changed ks_n
+\def\CyKsMax{0.049}% timing_summary.txt time300 changed ks_max
+\def\CyKqN{5}% timing_summary.txt time300 changed kq_n
+\def\CyKqMax{0.021}% timing_summary.txt time300 changed kq_max
+\def\CyTrS{1607}% timing_summary.txt time300 changed traces_same
+\def\CyTrAll{1607}% timing_summary.txt time300 changed traces_siabs
+\def\CyDevEv{33}% timing_summary.txt time events
+\def\CyDevPct{1.6}% timing_summary.txt time change_pct (a decrease)
+\def\CyStopsN{107}% timing_summary.txt stops lines, n summed over 3 sets
+\def\CyStopsCap{107}% timing_summary.txt stops lines, cap summed
+\def\CyStopsConv{0}% timing_summary.txt stops lines, converged summed
+\def\CyStopsExact{54}% timing_summary.txt stops lines, exact summed
+\def\SgMin{10}% SatTemplateSuggest.sh:32
+\def\LnSgMin{32}% SatTemplateSuggest.sh: MIN=${2:-${SAT_SUGGEST_MIN:-
+\def\LnSgNew{18}% SatTemplateSuggest.sh: # NEW = an event the library v1 build could not have used
+\def\LnSgOut{24}% SatTemplateSuggest.sh: # Writes <output root>/resources/sat_templates/:
+\def\LnSgLib{96}% SatTemplateSuggest.sh: mkdir library_$D && for d in library/PrimaryPixel*
+\def\LnSgCopy{103}% SatTemplateSuggest.sh: copy it next to v1 in DataAnalysis/crosstalkSuppresion/library/
+\def\LnCdLib{125}% run_script.sh: /cedar/DataAnalysis/crosstalkSuppresion/library/CrosstalkTemplates_v1.root
+\def\RtPhxRateLo{12{,}571}% numbers44.txt INPUTS phx_rate_lo
+\def\RtPhxRateHi{15{,}963}% numbers44.txt INPUTS phx_rate_hi
+\def\RtLabRateLo{8{,}282}% numbers44.txt INPUTS rate_lo
+\def\RtLabRateHi{10{,}516}% numbers44.txt INPUTS rate_hi
+\def\RtOspOver{1.3}% numbers44.txt INPUTS ospool_overhead
+\def\RtNasLo{50}% numbers44.txt INPUTS nas_slow (MB/s)
+\def\RtNasHi{108}% numbers44.txt INPUTS nas_fast (MB/s)
+\def\RtCores{500}% numbers44.txt INPUTS cores_main
+\def\RtInfTasks{490}% numbers44.txt INPUTS inf_tasks
+\def\RtInfSlots{8}% numbers44.txt INPUTS inf_slots
+\def\RtInfGB{4.8}% numbers44.txt INPUTS inf_gb_task
+\def\RtEmbSlots{45}% numbers44.txt INPUTS emb_slots
+\def\RtAllGB{2{,}633}% numbers44.txt All data: all files GB
+\def\RtNoBiasN{6{,}051}% numbers44.txt All data: no bias in the census, files
+\def\RtNoBiasGB{152}% numbers44.txt All data: no bias in the census, GB
+\def\RtLvlGB{1{,}033}% numbers44.txt All data: 44.0 V on nights with a 44 V flash level
+\def\RtSizeDate{2026-11-25}% merged_sizes_20261125.txt header
+\def\LnRunFiveFour{256}% buildtemplates_sat.C: const bool run5to4 = 
+\def\RfPix{116}% run5to4_census.txt pixels_without_run4
+\def\RfEv{3}% run5to4_census.txt build_events_run5plus
+\def\RfTen{0}% run5to4_census.txt pixels_with_10plus
+\def\EgDipQuiet{46}% startDip_20241023_0432.txt part 1 sample 0, quiet SIABs
+\def\EgDipBright{44}% startDip_20241023_0432.txt part 1 sample 0, next to a bright mate
+\def\EgDipRest{3}% startDip part 1, largest |value| at samples 1-29
+\def\EgQuietN{14208}% startDip part 1, quiet-SIAB pixel traces
+\def\EgLiftA{3}% startDip part 2 sample 0, 1-4 primaries
+\def\EgLiftB{10}% startDip part 2 sample 0, 5-19 primaries
+\def\EgLiftC{21}% startDip part 2 sample 0, 20-63 primaries
+\def\EgTplFlat{0.018}% template_P164_P165.txt first bin (u = -2499 ns), case 1
+\def\EgTplEarly{0.045}% template_P164_P165.txt largest case-1 value at u < -2300 ns
+\def\EgTplPeak{0.157}% template_P164_P165.txt largest case-1 value at |u| < 300 ns
+\def\EgRows{2901824}% night_pedestal_shift.txt pixel_rows
+\def\EgMean{0.12}% night_pedestal_shift.txt mean_abs_shift_ADC
+\def\EgOverFive{249}% night_pedestal_shift.txt over5
+\def\EgMax{22.0}% night_pedestal_shift.txt max_ADC
+\def\LnCdFn{205}% ApplyCorrections.cpp: Corrected CorrectCrosstalk(xtr::Model& M,
+\def\LnCdFrac{453}% ApplyCorrections.cpp: EnvD("CD_FLASH_FRACTION", 0.5)
+\def\LnCdMaxSec{437}% ApplyCorrections.cpp: set.maxSec = EnvD("CD_MAXSECONDS", 0);
+\def\LnCdCycCol{131}% ApplyCorrections.cpp: "chi2ndf n_receivers K_fixed K_applied delta_at_grid_end stages rounds converged primaries two_cycle_stop";
+\def\LnCdNotConv{249}% ApplyCorrections.cpp: nNotConv += !S.converged && !S.cycled;
+\def\LnFdRule{111}% FlasherDivision.h: struct Rule {
+\def\LnFdRefuse{55}% FlasherDivision.h: A night without a 44 V level
+\def\LnFdCutLow{192}% FlasherDivision.h: inline int Cut415(const std::string& night){
+\def\FdCutDate{20250629}% FlasherDivision.h Cut415 date
+\def\FdCutNew{200}% FlasherDivision.h Cut415 from the date
+\def\FdCutOld{350}% FlasherDivision.h Cut415 before the date
+\def\LnFdOnly{116}% FlasherDivision.h: bool only44 = false;
+\def\LnFdBias{238}% FlasherDivision.h: d.biasClass = (d.biasV == 44.0f || d.biasV == kAlso44V) ? 44
+\def\LnFdClassify{235}% FlasherDivision.h: inline Division Classify(const Rule& R, bool hledTree
+\def\LnFdCode{260}% FlasherDivision.h: if(d.aboveCut)                            d.code = 1;
+\def\LnFdLit{106}% FlasherDivision.h: const int kLitPixelADC = 
+\def\LnFdAlso{107}% FlasherDivision.h: const float kAlso44V = 
+\def\LnFdBad{108}% FlasherDivision.h: const float kBadBiasV = 
+\def\LnFdWarm{221}% FlasherDivision.h: inline bool WarmUpFile(
+\def\LnFdDim{197}% FlasherDivision.h: inline bool IsDim(
+\def\LnFdDimVal{121}% FlasherDivision.h: double dimRatio44 = 
+\def\LnFdNoFl{163}% FlasherDivision.h: R.noFlasher = true; R.noFlasherWhy = "CamFlasher44 and CamFlasher415 are 1 in every pixel"
+\def\LnFdBadList{136}% FlasherDivision.h: data_lists/bad_flasher_nights.txt";
+\def\LnFdNoFlCode{246}% FlasherDivision.h: if(!testTree)                             d.code = 5;
+\def\FdLitADC{100}% FlasherDivision.h:106
+\def\FdAlsoV{43.9}% FlasherDivision.h:107
+\def\FdBadV{42.0}% FlasherDivision.h:108
+\def\FdDimRff{4.7}% FlasherDivision.h dimRatio44
+\def\FdDimFff{150}% FlasherDivision.h dimFloor44
+\def\FdDimRfo{5.0}% FlasherDivision.h dimRatio415
+\def\FdDimFfo{60}% FlasherDivision.h dimFloor415
+\def\LnCdOnlyDef{453}% ApplyCorrections.cpp: EnvD("CD_ONLY44", 0) != 0
+\def\LnCdBadBias{291}% ApplyCorrections.cpp: if(fdv::BadBias(d)){
+\def\LnCdWarm{476}% ApplyCorrections.cpp: const bool warmUpFile = fdv::WarmUpFile(nTestIn);
+\def\LnRsSkip{89}% run_script.sh: echo "run_script.sh: SKIPPED bad input (${WHY#bad }) $NIGHT $BASE"; exit 0;;
+\def\LnRsWeak{108}% run_script.sh: export AS_WEAKADC=${AS_WEAKADC-0}
+\def\LnRsPhases{43}% run_script.sh: PHASES=${CD_PHASES:-X}; KEEP_CR=${CD_KEEP_CR:-1}
+\def\LnWeakSet{163}% CrosstalkRemoval.h: double weakADC = 0;
+\def\LnWeakThr{166}% CrosstalkRemoval.h: double PrimThr() const {
+\def\WkPilotN{20}% DECISIONS.md 121 pilot<N> (test events)
+\def\WkPilotADC{160}% DECISIONS.md 121 pilot20
+\def\WkPilotQ{2.5}% DECISIONS.md 121 pilot20
+\def\WkPilotCpu{12}% DECISIONS.md 121 pilot20
+\def\WkWeekOn{5{,}472}% DECISIONS.md 123 timing
+\def\WkWeekOff{961}% DECISIONS.md 123 timing
+\def\WkWeekX{5.7}% DECISIONS.md 123 timing
+\def\WkRegN{454}% dev/weak/README.txt regression A
+\def\WkPrevMD{ef424a21}% dev/weak/README.txt: the model before the port
+\def\LnWkRegA{12}% README.txt: -> switch unset == ef424a21.
+\def\WkADC{100}% CorrectedData/WEAK_TEMPLATES_NOTE.md: AS_WEAKADC= of one run
+\def\LnWkNote{24}% WEAK_TEMPLATES_NOTE.md: AS_WEAKADC=100
+\def\LnSgXT{33}% SatTemplateSuggest.sh: XT=${XT_DIR:-$HOME/crosstalkremoval}
+\def\LnFbSwitch{329}% CrosstalkRemoval.h: if(!pass){ if(S.trigFallback){
+\def\NfTot{400}% nofallback summary.txt fb2 events
+\def\NfSame{370}% nofallback summary.txt fb2 A identical
+\def\NfDiff{30}% nofallback summary.txt fb2 A differ
+\def\NfBright{1224}% nofallback summary.txt smallest brightest of the A-changed events
+\def\NfQDef{1.1157}% nofallback summary.txt fb2 quality default
+\def\NfQA{1.1156}% nofallback summary.txt fb2 quality A
+\def\NfCpuDef{321}% nofallback README.txt CPU of the A-changed events, default
+\def\NfCpuA{1113}% nofallback README.txt CPU of the A-changed events, no fallback
+\def\LnBcConst{29}% BadChannels.h: const double kFlatADC   = 3;
+\def\LnBcSetA{33}% BadChannels.h: const int    kSetA[20] = {
+\def\CdFrac{0.5}% ApplyCorrections.cpp CD_FLASH_FRACTION default
+\def\BcMin{15}% BadChannels.h:30
+\def\BcFirst{150}% BadChannels.h:31
+\def\BcLast{219}% BadChannels.h:31
+\def\TdFiles{96}% TestDay_cleanprim resources/summary.txt files
+\def\TdGB{8.67}% resources/summary.txt input GB
+\def\TdEntries{44716}% resources/summary.txt entries
+\def\TdFlash{11644}% resources/summary.txt flasher events
+\def\TdCorr{33072}% resources/summary.txt crosstalk-corrected
+\def\TdCpuH{19.94}% resources/summary.txt CPU h
+\def\TdCpuGB{8282}% resources/summary.txt CPU s per input GB
+\def\TdPeakMB{565}% resources/summary.txt peak memory max
+\def\TdOverTen{1753}% SlowEvents_20241023.txt over 10 s entries
+\def\TdOverTenPct{5.3}% SlowEvents_20241023.txt share of corrected entries
+\def\TdOverTenCpu{90.3}% SlowEvents_20241023.txt share of the CPU
+\def\TdLargest{305.7}% FlashCut_20241023.txt largest entry
+\def\TdLevel{1092.2}% FlashCut_20241023.txt level44
+\def\TdMaxCorr{0.209}% FlashCut_20241023.txt largest corrected entry / level44
+\def\TdMinFlash{0.742}% FlashCut_20241023.txt smallest flash / level44
+\def\TdChkPass{65}% TestDay_cleanprim checks: files ALL PASS
+\def\TdChkPed{31}% TestDay_cleanprim checks: files whose only FAIL is the pedestal check
+\def\TdChkOther{0}% TestDay_cleanprim checks: other FAIL lines
+\def\McEntries{383}% check_same_A_vs_B_off.txt Test line
+\def\McValues{786691}% check_same_A_vs_B_off.txt text rows
+\def\McDiffEnt{1}% check_same_A_vs_C_default.txt Test traces differ
+\def\McPass{78}% check_C_default_devset_default.txt PASS lines
+\def\CcRun{179}% CalibrationCoverage/README.txt nights_runnable
+\def\CcAll{482}% CalibrationCoverage/README.txt nights with Merged_ files (4 lists)
+\def\CkDone{141}% cookie/scan_full/nights finished
+\def\CkOpen{8}% cookie/scan_full/nights *.tmp (unfinished)
+\expandafter\def\csname DecL40\endcsname{178}% DECISIONS.md
+\expandafter\def\csname DecL41\endcsname{186}% DECISIONS.md
+\expandafter\def\csname DecL42\endcsname{195}% DECISIONS.md
+\expandafter\def\csname DecL43\endcsname{198}% DECISIONS.md
+\expandafter\def\csname DecL44\endcsname{203}% DECISIONS.md
+\expandafter\def\csname DecL45\endcsname{211}% DECISIONS.md
+\expandafter\def\csname DecL46\endcsname{216}% DECISIONS.md
+\expandafter\def\csname DecL47\endcsname{226}% DECISIONS.md
+\expandafter\def\csname DecL48\endcsname{229}% DECISIONS.md
+\expandafter\def\csname DecL49\endcsname{237}% DECISIONS.md
+\expandafter\def\csname DecL50\endcsname{242}% DECISIONS.md
+\expandafter\def\csname DecL51\endcsname{248}% DECISIONS.md
+\expandafter\def\csname DecL52\endcsname{254}% DECISIONS.md
+\expandafter\def\csname DecL53\endcsname{262}% DECISIONS.md
+\expandafter\def\csname DecL54\endcsname{267}% DECISIONS.md
+\expandafter\def\csname DecL55\endcsname{275}% DECISIONS.md
+\expandafter\def\csname DecL56\endcsname{283}% DECISIONS.md
+\expandafter\def\csname DecL57\endcsname{289}% DECISIONS.md
+\expandafter\def\csname DecL58\endcsname{292}% DECISIONS.md
+\expandafter\def\csname DecL59\endcsname{295}% DECISIONS.md
+\expandafter\def\csname DecL60\endcsname{299}% DECISIONS.md
+\expandafter\def\csname DecL61\endcsname{306}% DECISIONS.md
+\expandafter\def\csname DecL62\endcsname{315}% DECISIONS.md
+\expandafter\def\csname DecL63\endcsname{325}% DECISIONS.md
+\expandafter\def\csname DecL64\endcsname{333}% DECISIONS.md
+\expandafter\def\csname DecL65\endcsname{337}% DECISIONS.md
+\expandafter\def\csname DecL66\endcsname{340}% DECISIONS.md
+\expandafter\def\csname DecL67\endcsname{347}% DECISIONS.md
+\expandafter\def\csname DecL68\endcsname{359}% DECISIONS.md
+\expandafter\def\csname DecL69\endcsname{363}% DECISIONS.md
+\expandafter\def\csname DecL70\endcsname{375}% DECISIONS.md
+\expandafter\def\csname DecL71\endcsname{386}% DECISIONS.md
+\expandafter\def\csname DecL72\endcsname{391}% DECISIONS.md
+\expandafter\def\csname DecL73\endcsname{406}% DECISIONS.md
+\expandafter\def\csname DecL74\endcsname{416}% DECISIONS.md
+\expandafter\def\csname DecL75\endcsname{442}% DECISIONS.md
+\expandafter\def\csname DecL76\endcsname{452}% DECISIONS.md
+\expandafter\def\csname DecL77\endcsname{456}% DECISIONS.md
+\expandafter\def\csname DecL78\endcsname{463}% DECISIONS.md
+\expandafter\def\csname DecL79\endcsname{466}% DECISIONS.md
+\expandafter\def\csname DecL80\endcsname{467}% DECISIONS.md
+\expandafter\def\csname DecL81\endcsname{469}% DECISIONS.md
+\expandafter\def\csname DecL82\endcsname{478}% DECISIONS.md
+\expandafter\def\csname DecL83\endcsname{489}% DECISIONS.md
+\expandafter\def\csname DecL84\endcsname{493}% DECISIONS.md
+\expandafter\def\csname DecL85\endcsname{499}% DECISIONS.md
+\expandafter\def\csname DecL86\endcsname{509}% DECISIONS.md
+\expandafter\def\csname DecL87\endcsname{521}% DECISIONS.md
+\expandafter\def\csname DecL88\endcsname{527}% DECISIONS.md
+\expandafter\def\csname DecL89\endcsname{543}% DECISIONS.md
+\expandafter\def\csname DecL90\endcsname{564}% DECISIONS.md
+\expandafter\def\csname DecL91\endcsname{583}% DECISIONS.md
+\expandafter\def\csname DecL92\endcsname{599}% DECISIONS.md
+\expandafter\def\csname DecL93\endcsname{605}% DECISIONS.md
+\expandafter\def\csname DecL94\endcsname{611}% DECISIONS.md
+\expandafter\def\csname DecL95\endcsname{614}% DECISIONS.md
+\expandafter\def\csname DecL96\endcsname{640}% DECISIONS.md
+\expandafter\def\csname DecL97\endcsname{658}% DECISIONS.md
+\expandafter\def\csname DecL98\endcsname{669}% DECISIONS.md
+\expandafter\def\csname DecL99\endcsname{688}% DECISIONS.md
+\expandafter\def\csname DecL100\endcsname{705}% DECISIONS.md
+\expandafter\def\csname DecL101\endcsname{715}% DECISIONS.md
+\expandafter\def\csname DecL102\endcsname{737}% DECISIONS.md
+\expandafter\def\csname DecL103\endcsname{752}% DECISIONS.md
+\expandafter\def\csname DecL104\endcsname{764}% DECISIONS.md
+\expandafter\def\csname DecL105\endcsname{779}% DECISIONS.md
+\expandafter\def\csname DecL106\endcsname{820}% DECISIONS.md
+\expandafter\def\csname DecL107\endcsname{835}% DECISIONS.md
+\expandafter\def\csname DecL108\endcsname{857}% DECISIONS.md
+\expandafter\def\csname DecL109\endcsname{887}% DECISIONS.md
+\expandafter\def\csname DecL110\endcsname{899}% DECISIONS.md
+\expandafter\def\csname DecL111\endcsname{929}% DECISIONS.md
+\expandafter\def\csname DecL112\endcsname{946}% DECISIONS.md
+\expandafter\def\csname DecL113\endcsname{952}% DECISIONS.md
+\expandafter\def\csname DecL114\endcsname{981}% DECISIONS.md
+\expandafter\def\csname DecL115\endcsname{990}% DECISIONS.md
+\expandafter\def\csname DecL116\endcsname{1004}% DECISIONS.md
+\expandafter\def\csname DecL117\endcsname{1016}% DECISIONS.md
+\expandafter\def\csname DecL118\endcsname{1023}% DECISIONS.md
+\expandafter\def\csname DecL119\endcsname{1026}% DECISIONS.md
+\expandafter\def\csname DecL120\endcsname{1037}% DECISIONS.md
+\expandafter\def\csname DecL121\endcsname{1048}% DECISIONS.md
+\expandafter\def\csname DecL122\endcsname{1056}% DECISIONS.md
+\expandafter\def\csname DecL123\endcsname{1066}% DECISIONS.md
+\expandafter\def\csname DecL124\endcsname{1077}% DECISIONS.md
+\expandafter\def\csname DecL125\endcsname{1083}% DECISIONS.md
+\expandafter\def\csname DecL126\endcsname{1088}% DECISIONS.md
+\expandafter\def\csname DecL127\endcsname{1095}% DECISIONS.md
+\expandafter\def\csname DecL128\endcsname{1109}% DECISIONS.md
+\expandafter\def\csname DecL129\endcsname{1128}% DECISIONS.md
+\expandafter\def\csname DecL130\endcsname{1139}% DECISIONS.md

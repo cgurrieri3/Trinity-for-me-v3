@@ -1,0 +1,26 @@
+# Images excluded by hand, one per line: <merged file> <event> <source pixel>.
+# 2026-11-02, by eye on the first selection's PNGs: more than one bright pixel. The one-source rules in mergepulses.C
+# (requireOneSource, added the same day) also reject all five; they are listed here so they stay out if the rules change.
+#   image 0131: touching pixel 132 outside the SIAB, 28.8 PE at +0 (rule 2)
+#   image 0157: touching pixel 156 outside the SIAB, 31.4 PE at +0 (rule 2)
+#   image 0607: touching pixel 107 outside the SIAB, 10.8 PE at +0 (rule 2)
+#   image 0631: a pixel of the SIAB at +0, 40.6 PE (rule 1)
+#   image 0950: pixel of the SIAB at +0, 34.6 PE (rule 1)
+Merged_CoBo0_AsAd0_2025-10-15T03:37:43.753_0000.root 9 71
+Merged_CoBo0_AsAd0_2025-12-27T06:10:09.606_0000.root 1 95
+Merged_CoBo0_AsAd0_2025-10-14T10:15:05.121_0000.root 14 168
+Merged_CoBo0_AsAd0_2025-12-24T09:10:21.860_0000.root 30 89
+Merged_CoBo0_AsAd0_2025-12-26T04:43:59.626_0000.root 15 23
+# 2026-11-02, second review by eye of the second selection: "dont keep these". Numbers read from the PNGs.
+#   image 0425: SIAB pixel next to the source at 40 PE, +1; the other 14 at 15-18 PE
+#   image 0266: SIAB pixel next to the source at 35 PE, +1; the other 14 at 16-19 PE
+#   image 0146: SIAB pixel next to the source at 36 PE, +2; the other 14 at 14-20 PE
+#   image 0301: SIAB pixels 13-19 PE, none standing out; camera noisy
+#   image 0286: SIAB pixel next to the source at 32 PE, +1; the other 14 at 14-19 PE
+#   image 0285: SIAB pixel next to the source at 37 PE, +1; the other 14 at 14-19 PE
+Merged_CoBo0_AsAd0_2025-08-22T05:18:27.464_0000.root 26 195
+Merged_CoBo0_AsAd0_2025-08-22T07:24:27.468_0000.root 25 217
+Merged_CoBo0_AsAd0_2025-11-12T01:49:06.514_0000.root 10 168
+Merged_CoBo0_AsAd0_2025-11-02T11:59:11.248_0000.root 11 184
+Merged_CoBo0_AsAd0_2025-10-11T03:00:47.390_0000.root 2 106
+Merged_CoBo0_AsAd0_2025-10-10T03:16:17.327_0000.root 12 157

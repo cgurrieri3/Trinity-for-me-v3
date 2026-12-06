@@ -1,0 +1,47 @@
+Bootstrap: docker
+From: rootproject/root:6.30.04-ubuntu22.04
+
+# ExACT is cloned from the private github.gatech.edu repo over SSH as whoever builds the image,
+# through the "Host github.gatech.edu" entry in that user's ~/.ssh/config (README.md shows it).
+# No key file name is written here and no key is copied into the image: build_rootandexact.sh
+# binds the builder's ~/.ssh read-only at /mnt for the build only and passes BUILDER_HOME.
+%arguments
+	BUILDER_HOME=/nonexistent
+	TRINITY_BRANCH=main
+
+%post
+	chmod 777 /tmp
+	apt-get update -y
+	apt-get install -y \
+		git \
+		cmake \
+		python3 \
+		openssh-client
+
+	# ssh runs as root here, so it looks for the config, keys and known_hosts in /root/.ssh. Link
+	# that, and the builder's own ~/.ssh path (for IdentityFile lines written as absolute paths),
+	# to the bound /mnt so the config entry works as it does on the builder's machine. BatchMode
+	# stops with an error instead of waiting at a prompt; the links are removed after the clone.
+	ln -s /mnt /root/.ssh
+	mkdir -p "{{ BUILDER_HOME }}"
+	ln -s /mnt "{{ BUILDER_HOME }}/.ssh"
+	export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o StrictHostKeyChecking=yes"
+	git clone git@github.gatech.edu:aotte6/Trinity.git
+	rm /root/.ssh "{{ BUILDER_HOME }}/.ssh"
+	rmdir --ignore-fail-on-non-empty "{{ BUILDER_HOME }}"
+	cd Trinity
+	git sparse-checkout init --cone
+	git sparse-checkout set exact
+	git checkout {{ TRINITY_BRANCH }}
+	mkdir -p /exact
+	cp -r exact/* /exact/
+	cd /exact
+	make clean
+	make
+
+%environment
+	export EXACT_HOME=/exact
+	LD_LIBRARY_PATH=/exact/dict
+	export LD_LIBRARY_PATH=/usr/lib/oracle/21/client64/lib:/usr/local/lib:$LD_LIBRARY_PATH
+	export EXACT_DIR=/exact
+	export PATH=/opt/root/bin/:$PATH

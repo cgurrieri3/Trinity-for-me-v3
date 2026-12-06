@@ -1,0 +1,26 @@
+% ModeDiagram_standalone.tex (2026-11-09): the mode A / mode B diagram of MultiSourceCrosstalk.tex (Fig. modes) on its own
+% page, for e-mail / slides. Built by make_writeup.sh -> ModeDiagram.pdf (cropped with pdfcrop) and ModeDiagram.png. Equation numbers refer to
+% MultiSourceCrosstalk.pdf (read from its .aux).
+\documentclass[11pt]{article}
+\usepackage[paperwidth=17.0cm, paperheight=32cm, margin=0.35cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+\newcommand{\PE}{\,\mathrm{PE}}
+\newcommand{\ADC}{\,\mathrm{ADC}}
+\input{figures/modes_numbers.tex}
+% equation numbers from the note (Eq. model / K / clean), read from its .aux
+\usepackage{xr}
+\externaldocument{MultiSourceCrosstalk}
+\pagestyle{empty}
+\begin{document}
+\noindent\centering
+{\normalsize\textbf{Crosstalk with several sources in one SIAB: mode A and mode B}}\\[-2pt]
+{\scriptsize Equation numbers refer to \texttt{MultiSourceCrosstalk.pdf}; $\kappa$ = the factor on the other sources'
+crosstalk inside the sources' fit and their correction; $K$ = the attenuation measured on the SIAB pixels without a source.}\\[3pt]
+\input{ModeDiagram_tikz.tex}
+\end{document}

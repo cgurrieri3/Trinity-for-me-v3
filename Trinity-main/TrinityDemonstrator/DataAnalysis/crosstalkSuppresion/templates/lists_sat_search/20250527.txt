@@ -1,0 +1,2 @@
+/projects/cos-lab-aotte6/cos-4a17118/Trinity/TrinityDemonstrator/DataAnalysis/MergedData/Output/20250527/Merged_CoBo0_AsAd0_2025-05-27T04:15:02.666_0000.root
+/projects/cos-lab-aotte6/cos-4a17118/Trinity/TrinityDemonstrator/DataAnalysis/MergedData/Output/20250527/Merged_CoBo0_AsAd0_2025-05-27T08:09:02.683_0000.root

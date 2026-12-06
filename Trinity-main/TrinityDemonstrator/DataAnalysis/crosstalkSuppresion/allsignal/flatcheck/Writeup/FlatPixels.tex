@@ -1,0 +1,213 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\captionsetup{font=small, labelfont=bf}
+\setlength{\emergencystretch}{6em}
+\newcommand{\fp}[1]{\href{file://#1}{\nolinkurl{#1}}}
+\renewcommand{\UrlBreaks}{\do\/\do\_\do\-\do\.}
+\def\FC{/home/sstepanoff3/crosstalkremoval/allsignal/flatcheck}
+\input{tables/samples_intro.tex}   % numbers of Section 2, written by make_samples.sh from ../samples_flat_pages/events.txt
+
+\begin{document}
+\begin{center}
+{\LARGE Flat pixels in the camera traces\par}\vspace{4pt}
+{\large Plots, tables and files from the flat-pixel scan of 17 November 2026,\\ with sample events added on 20 November 2026\par}\vspace{4pt}
+\texttt{\textasciitilde/crosstalkremoval/allsignal/flatcheck}
+\end{center}
+
+\noindent A pixel is \emph{flat} in an event when the rms of its raw trace over samples 0--99 is below 3\,ADC, the check the crosstalk
+model uses to leave out dead channels. \texttt{flatScan.C} computed this for every pixel of every Test-tree event of the 159 nights from
+20241001 to 20251231, from the same merged files as the crosstalk scan. Section~\ref{sec:plots} has the plots, Section~\ref{sec:tables}
+the tables, and Section~\ref{sec:files} the text files they come from. Section~\ref{sec:samples} shows \SnEvents{} sample events with
+flat pixels, one by one.
+
+\paragraph{Changes since 17 November 2026.} Section~\ref{sec:samples} is new: \SnEvents{} events with flat pixels, picked by a fixed rule,
+each shown as camera maps of the rms and of the raw amplitude and as the raw traces of its flat pixels. Sections~\ref{sec:plots},
+\ref{sec:tables} and \ref{sec:files} are unchanged apart from the new files in Section~\ref{sec:files}.
+
+%==========================================================================
+\section{Plots}
+\label{sec:plots}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.92\textwidth]{../timeline/flat_timeline_20241101.pdf}
+\caption{20241101, one point per merged file: all Test events (blue) and events with a flat pixel (orange) against the file's start time.
+Made by \texttt{timeline/flatTimeline.C}.}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.92\textwidth]{../timeline/flat_timeline_20241101_log.pdf}
+\caption{The same as Fig.~1 on a log scale. Files with no flat event fall below the frame.}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.92\textwidth]{../timeline/flat_timeline_20250423_log.pdf}
+\caption{20250423, log scale. Every event of the files from 04:04 to 04:22 has the flat pixels; none after.}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.92\textwidth]{../timeline/flat_timeline_20250829_log.pdf}
+\caption{20250829, log scale. Every event of the files from 05:53 to 06:09 has the flat pixels; none after.}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.92\textwidth]{../overlay/overlay_20241101.pdf}
+\caption{20241101, raw traces. Grey: pixels 84, 116, 212, 244 in events with no flat pixel. Purple: the other pixels of the events with a
+flat pixel. Green: the flat pixels. Grey and purple are random samples (counts in the legend); green is every flat trace. Made by
+\texttt{overlay/overlayFlat.C}.}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.48\textwidth]{../samples_pages/page_001.pdf}\hfill
+\includegraphics[width=0.48\textwidth]{../samples_pages/page_002.pdf}
+\caption{One event with flat pixels: 20241101, file 04:06:47, Test entry 11. Left: rms of samples 0--99; the four flat pixels (boxed)
+are the only dark ones. Right: pedestal (mean of samples 0--99); the flat pixels have normal pedestals. Sky up, MakeCamera look
+(\texttt{plotFlat.C}).}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.86\textwidth]{../samples_pages/page_003.pdf}\\[6pt]
+\includegraphics[width=0.86\textwidth]{../samples_pages/page_004.pdf}
+\caption{The same event: the whole raw trace of flat pixels 84 (top) and 116 (bottom), orange, and the quietest normal pixel of the same
+SIAB, blue. The grey band is the pedestal window, samples 0--99.}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.86\textwidth]{../samples_pages/page_005.pdf}\\[6pt]
+\includegraphics[width=0.86\textwidth]{../samples_pages/page_006.pdf}
+\caption{As Fig.~7 for flat pixels 212 (top) and 244 (bottom).}
+\end{figure}
+
+%==========================================================================
+\clearpage
+\section{Sample events}
+\label{sec:samples}
+
+This section shows \SnEvents{} events with flat pixels, one subsection each, listed in Table~\ref{tab:samples}. They were picked by a
+fixed rule, not by eye (\texttt{select\_samples.sh}). Group~1 (pixels 84, 116, 212 and 244 flat together): four nights spread evenly
+over its 18 nights (the first, about one third and two thirds of the way through, and the last). Group~2 (pixels 12, 44, 140 and 172):
+the first, middle and last of its 5 nights. The six pixels most often flat on their own: the middle one of each pixel's nights. Within
+a night the event is the middle Test entry of the first merged file that has that set of flat pixels.
+
+Each subsection starts with two camera maps, one above the other. The top one is the rms of samples 0--99, the flat check. The bottom one is the
+raw amplitude, the pedestal minus the lowest sample of 230--250 (the amplitude of Table~\ref{tab:lit}), which shows where the event's
+light is. Then comes the whole raw trace of every flat pixel next to the quietest normal pixel of its SIAB. Pixels whose pedestal is
+outside 3000--4100\,ADC have a dashed box on the maps. The traces of those that are not flat are not included here; they are in
+\texttt{samples\_flat.pdf}. The pages are made by \texttt{plotFlat.C} with \texttt{PF\_SAMPLE=1}, and every number in this section comes
+from its file \texttt{samples\_flat\_pages/events.txt}.
+
+What the samples show:
+\begin{itemize}[leftmargin=1.2em]
+  \item In the \SnGroupEvents{} group-1 and group-2 events, the flat pixels sit at a normal pedestal (\SgPedMin--\SgPedMax\,ADC) with an rms of
+        \SgRmsMin--\SgRmsMax\,ADC. Their amplitude is \SgAmpMin{} to \SgAmpMax\,ADC, so they show no pulse. This also holds in
+        the \SnFlash{} flash-like events (camera median amplitude above 300\,ADC), \SFlashList{}.
+  \item In the \SnSingleEvents{} one-pixel events, the flat pixel reads 0\,ADC (pedestal \SsPedMax\,ADC after rounding, rms at most
+        \SsRmsMax\,ADC), so it also fails the pedestal-range check. In \SnSingleSameSIAB{} of them, other pixels of the same SIAB
+        also have a pedestal outside 3000--4100\,ADC.
+  \item Event~4 (Section~\ref{sec:sample4}) also has 15 pixels of SIAB~9 with a pedestal outside 3000--4100\,ADC and a large rms.
+\end{itemize}
+
+\begin{table}[H]\centering\footnotesize
+\caption{\label{tab:samples}The sample events. ``Pedestal out'' = pixels with a pedestal outside 3000--4100\,ADC (the count and SIAB when
+more than four). Amplitude = pedestal minus the lowest sample of 230--250, in ADC; ``median'' is over the camera.}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{rllllllrrr}\toprule
+ & sample & night & file & entry & flat pixels & pedestal out & median & pixels & brightest \\
+ & & & & & & & amplitude & $>300$\,ADC & ADC (pixel) \\ \midrule
+\input{tables/tab_samples.tex}
+\end{tabular}
+\end{table}
+
+\input{tables/samples_events.tex}
+
+%==========================================================================
+\clearpage
+\section{Tables}
+\label{sec:tables}
+
+\begin{table}[H]\centering\small
+\caption{The scan: every Test event of the 159 nights.}
+\begin{tabular}{lr}\toprule
+ & number \\ \midrule
+\input{tables/tab_totals.tex}
+\end{tabular}
+\end{table}
+
+\begin{table}[H]\centering\small
+\caption{Group 1: events in which pixels 84, 116, 212 and 244 (the 5th pixel of SIABs 5, 7, 13 and 15) are all flat, by night.}
+\begin{tabular}{lrrr}\toprule
+night & Test events & events with the four flat & \% \\ \midrule
+\input{tables/tab_group1.tex}
+\end{tabular}
+\end{table}
+
+\begin{table}[H]\centering\small
+\caption{Group 2: events in which pixels 12, 44, 140 and 172 (the 13th pixel of SIABs 0, 2, 8 and 10) are all flat, by night.}
+\begin{tabular}{lrrr}\toprule
+night & Test events & events with the four flat & \% \\ \midrule
+\input{tables/tab_group2.tex}
+\end{tabular}
+\end{table}
+
+\begin{table}[H]\centering\small
+\caption{Do pixels 84, 116, 212, 244 go flat together? Every event with at least one of them flat, all nights.}
+\begin{tabular}{lcr}\toprule
+how many of the four are flat & other pixels flat too & events \\ \midrule
+\input{tables/tab_together.tex}
+\end{tabular}
+\end{table}
+
+\begin{table}[H]\centering\small
+\caption{\label{tab:lit}20241101: are the events with flat pixels different from the others? Raw amplitude = pedestal minus the lowest sample of
+230--250; flash-like = the camera median raw amplitude above 300\,ADC. Made by \texttt{overlay/litCheck.C}.}
+\begin{tabular}{lrrrrr}\toprule
+events & number & flash-like & \multicolumn{3}{c}{pixels above 300\,ADC per event} \\
+ & & & 10\,\% & median & 90\,\% \\ \midrule
+\input{tables/tab_lit.tex}
+\end{tabular}
+\end{table}
+
+\begin{table}[H]\centering\small
+\caption{Every combination of flat pixels seen in at least 10 events, all nights.}
+\begin{tabular}{p{0.38\textwidth}rrll}\toprule
+flat pixels & events & nights & first night & last night \\ \midrule
+\input{tables/tab_combos.tex}
+\end{tabular}
+\end{table}
+
+%==========================================================================
+\section{Text files}
+\label{sec:files}
+\begin{itemize}[leftmargin=1.2em]\small
+  \item \fp{/home/sstepanoff3/crosstalkremoval/allsignal/flatcheck/scan_full/all_events_flat.txt} -- every event with at least one flat
+        pixel: night, file, Test entry, number and list of flat pixels, out-of-range pixels, the 20-channel state.
+  \item \fp{/home/sstepanoff3/crosstalkremoval/allsignal/flatcheck/scan_full/summary.txt} -- totals, flat events per pixel, every
+        flat-pixel combination, per-night counts.
+  \item \fp{/home/sstepanoff3/crosstalkremoval/allsignal/flatcheck/scan_full/nights/} -- one folder per night: \texttt{events.txt},
+        \texttt{pixels.txt} (pedestal, rms, whole-trace range of every flagged pixel), \texttt{per\_channel.txt}, \texttt{counts.txt}.
+  \item \fp{/home/sstepanoff3/crosstalkremoval/allsignal/flatcheck/timeline/flat_timeline_20241101.txt} -- per file: start time,
+        Test events, events with a flat pixel (Figs.~1--2).
+  \item \fp{/home/sstepanoff3/crosstalkremoval/allsignal/flatcheck/timeline/flat_timeline_20250423.txt} -- the same for Fig.~3.
+  \item \fp{/home/sstepanoff3/crosstalkremoval/allsignal/flatcheck/timeline/flat_timeline_20250829.txt} -- the same for Fig.~4.
+  \item \fp{/home/sstepanoff3/crosstalkremoval/allsignal/flatcheck/overlay/overlay_20241101.txt} -- trace counts of Fig.~5.
+  \item \fp{/home/sstepanoff3/crosstalkremoval/allsignal/flatcheck/overlay/litcheck_20241101.txt} -- the numbers of Table~\ref{tab:lit}.
+  \item \fp{/home/sstepanoff3/crosstalkremoval/allsignal/flatcheck/samples.log} -- pedestal and rms of the boxed pixels of Figs.~6--8.
+  \item \fp{/home/sstepanoff3/crosstalkremoval/allsignal/flatcheck/samples_flat_list.txt} -- the events of Section~\ref{sec:samples}
+        (\texttt{select\_samples.sh}).
+  \item \fp{/home/sstepanoff3/crosstalkremoval/allsignal/flatcheck/samples_flat_pages/events.txt} -- per sample event: flat and
+        out-of-range pixels, camera median amplitude, pixels above 300\,ADC, brightest pixel, amplitude / pedestal / rms of each flat pixel.
+  \item \fp{/home/sstepanoff3/crosstalkremoval/allsignal/flatcheck/samples_flat_pages/pages.txt} -- which page shows which event and pixel.
+  \item \fp{/home/sstepanoff3/crosstalkremoval/allsignal/flatcheck/samples_flat.pdf} -- all \texttt{plotFlat.C} pages of the sample
+        events, including the traces of the out-of-range pixels that are not flat; \texttt{samples\_flat.log} has the pedestal and rms
+        of every boxed pixel.
+\end{itemize}
+\end{document}

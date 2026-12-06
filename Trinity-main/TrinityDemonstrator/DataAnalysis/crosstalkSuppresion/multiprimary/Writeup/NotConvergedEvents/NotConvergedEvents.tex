@@ -1,0 +1,267 @@
+\documentclass[11pt]{article}
+
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{pdfpages}
+\usepackage[hidelinks,bookmarksdepth=2,bookmarksopen=true]{hyperref}
+\usepackage{url}
+
+\input{figures/numbers.tex}
+\input{figures/good_numbers.tex}
+
+\captionsetup{font=small, labelfont=bf}
+\setlist{itemsep=2pt, topsep=4pt}
+\setlength{\emergencystretch}{8em}
+\renewcommand{\UrlBreaks}{\do\/\do\_\do\-\do\.\do\:}
+\setcounter{tocdepth}{1}
+
+\newcommand{\PE}{\,\mathrm{PE}}
+\newcommand{\ns}{\,\mathrm{ns}}
+% source markers, as in MultiSourceCrosstalk.pdf: [file:line]
+\newcommand{\tool}[1]{\textsf{[}\texttt{#1}\textsf{]}}
+\newcommand{\wu}[1]{\cite[#1]{WU}}
+
+% one event: a header page, then its pages from ../primaryM/event_<label>/
+% #1 number, #2 label (raw, for file names), #3 label (escaped, for text), #4 M, #5 page, #6 loop behaviour, #7 K at kappa = 1,
+% #8 K_late, #9 number of SIAB pixels without a source
+\newcommand{\eventsection}[9]{%
+  \clearpage
+  \section{Event #1: \texttt{#3} ($M = #4$)}\ifnum#1=1 \label{sec:evfirst}\fi
+  \noindent Page #5 of every \texttt{../primary#4/primary#4\_*.pdf}; folder \path{../primary#4/event_#2/}.
+  Loop: #6. $K$ of the $\kappa = 1$ fit #7; last $K_{\rm late}$ #8; $K$ measured on #9 SIAB pixels without a source
+  \tool{logs/verbose.log}.
+  \begin{table}[H]\centering\small
+  \caption{Event #1: the sources. ``PE after the others' crosstalk'' = largest signal in samples 230--250 after the other
+  sources' fitted crosstalk $\times\kappa$ is removed; below $20\PE$ the secondary is crosstalk-only \wu{Sec.~10.1, p.~20}.
+  $A$ in fits 20 and 21 = the two values of a cycle; swing = their difference. From \tool{logs/verbose.log}.}
+  \input{figures/tab_src_#2.tex}
+  \end{table}
+  \begin{figure}[H]\centering
+  \includegraphics[height=0.56\textheight]{figures/rounds_#2.pdf}
+  \caption{Event #1, the mode-B loop fit by fit (PlotRounds.C from \tool{logs/verbose.log}). Top: $K_f$ and $\kappa_f$
+  ($\kappa_{f+1} = K_f$). Middle: $|K_f - \kappa_f|$ against the tolerance 0.001. Bottom: the fitted amplitudes of the
+  unsaturated sources. Fit 21 is the one the correction uses.}
+  \end{figure}
+  \noindent The next seven pages are this event's pages as they are in the folder (Section~\ref{sec:pages}).
+  \clearpage}
+% one converged example: sources table + loop figure (no event pages)
+% #1 number, #2 label (raw), #3 label (escaped), #4 M, #5 page, #6 loop behaviour, #7 K at kappa = 1
+\newcommand{\goodevent}[7]{%
+  \clearpage
+  \subsection{Converged example #1: \texttt{#3} ($M = #4$)}
+  \noindent Page #5 of every \texttt{../primary#4/primary#4\_*.pdf}; folder \path{../primary#4/event_#2/}.
+  Loop: #6; $K$ of the $\kappa = 1$ fit #7 \tool{logs/verbose\_good.log}.
+  \begin{table}[H]\centering\small
+  \caption{Converged example #1: the sources. Columns as in the event tables of Sections~\ref{sec:evfirst}ff.; here $A$ in
+  the last two fits and their change. From \tool{logs/verbose\_good.log}.}
+  \input{figures/good_tab_src_#2.tex}
+  \end{table}
+  \begin{figure}[H]\centering
+  \includegraphics[height=0.58\textheight]{figures/good_rounds_#2.pdf}
+  \caption{Converged example #1, the mode-B loop fit by fit, drawn like the non-converged events (PlotRounds.C from
+  \tool{logs/verbose\_good.log}). The last fit is the one the correction uses.}
+  \end{figure}}
+% one included page with a bookmark; #1 file, #2 bookmark text
+\newcommand{\eventpage}[2]{\includepdf[pages=1,fitpaper=true,addtotoc={1,subsection,2,{#2},}]{#1}}
+
+\title{Crosstalk events in which the mode-B loop did not converge\\[4pt]
+       \large The \NEv{} events behind ``reached 20 rounds without converging in 2, 3, 0, 1 events''
+       (MultiSourceCrosstalk.pdf, Section~10.6), after what a converged loop looks like}
+\author{Trinity Demonstrator analysis --- \texttt{crosstalkremoval/multiprimary/pages/not\_converged}}
+\date{9 November 2026}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+%=====================================================================================================
+\section{The mode-B loop, and what a good convergence looks like}
+\label{sec:good}
+\paragraph{Symbols.} $M$ = number of sources in the event (the primary = brightest pixel, plus the secondaries =
+pixels of its SIAB with $\ge 20\PE$ raw, connected to it) \tool{../README.txt}. $A_m$ = fitted amplitude of
+source $m$ (PE). $\kappa$ = factor on the other sources' crosstalk inside the sources' joint fit \wu{Eq.~(5), p.~7},
+code \texttt{xk}/\texttt{xs}. $K$ = the factor that scales the predicted crosstalk onto the average trace of the SIAB
+pixels without a source \wu{Eq.~(10), p.~8}. $K_{\rm late}$ = the same factor from the late part of the trace
+(logged, not used). rms = rms of the trace from $-50$ to $+700\ns$ around the earliest source time, averaged over
+the pixels of the set \tool{applytemplatesNsource.C:195-202}; ``noise'' = the same pixels'
+pedestal rms. $\chi^2/\nu$ = joint fit's chi-square per degree of freedom on the sources' own windows, ``single'' =
+the same for the single-source fits \wu{Sec.~10.3, p.~20}.
+
+\paragraph{The loop.} \wu{Sec.~6.5, p.~8} \tool{applytemplatesNsource.C:175-180}: $\kappa_1 = 1$; fit $f$ with
+$\kappa_f$ gives $K_f$; $\kappa_{f+1} = K_f$; stop when $|K_f - \kappa_f| < 0.001$ \tool{applytemplatesNsource.C:59,179}
+or after round 20. When round 20 ends unconverged the code has already fitted once more with $\kappa = K_{20}$
+(line 180 runs in round 20 too), so the correction uses a 21st fit: the sources are corrected with $\kappa_{21} =
+K_{20}$ and the SIAB pixels without a source with $K_{21}$ \tool{applytemplatesNsource.C:187-188}. In a two-value
+cycle these are the two different values. When the loop converges in round $r$ it stops before that extra fit
+(line 179 breaks out before line 180), so the correction uses fit $r$, whose $\kappa_r$ and $K_r$ differ by less than
+0.001. Tables and figures here number the fits $f = 1, 2, \dots$; for the events that did not converge $f = 1 \dots 21$.
+
+\subsection{Converged loops}
+\label{sec:goodconv}
+Of the $3{,}178$ events at $M = 2$--$5$, $3{,}172$ converged, half of them within 3, 4, 4 and 5 rounds
+(Table~\ref{tab:roundsall}). For comparison with the events that did not, this section shows the write-up's four example
+events \wu{Sec.~9, Table~10, p.~14}: for each $M$ the first event whose secondaries are all real (\texttt{index.txt}
+column~23 = 0; the same rule as \tool{../../Writeup/make\_writeup.sh} step~3, checked against its
+\path{build/example_labels.txt}). They needed 3, 4, 4 and 5 rounds, the median of their $M$. They were re-run with the
+same code as the other events \tool{logs/verbose\_good.log} and reproduce their stored files (Section~\ref{sec:which}).
+
+\begin{table}[H]\centering\small
+\caption{Rounds needed by every event that converged, from \texttt{../primaryM/index.txt} columns 12 (rounds) and 13
+(converged) \tool{make\_notconverged.sh} (step 1b). One round = $K_1$ already within 0.001 of $\kappa_1 = 1$.}
+\label{tab:roundsall}
+\input{figures/tab_rounds_all.tex}
+\end{table}
+
+\begin{table}[H]\centering\small
+\caption{The four converged examples. $|K - \kappa|$ is computed from the logged values, which have 4 decimals, so it can
+show 0.0010 where the code's own test ($< 0.001$) passed. From \tool{logs/verbose\_good.log}.}
+\label{tab:goodevents}
+\resizebox{\textwidth}{!}{\input{figures/good_tab_events.tex}}
+\end{table}
+
+\begin{table}[H]\centering\small
+\caption{The four converged examples: the loop and what the correction left; columns as in Table~\ref{tab:loop}. From
+\tool{logs/verbose\_good.log}.}
+\label{tab:goodloop}
+\resizebox{\textwidth}{!}{\input{figures/good_tab_events2.tex}}
+\end{table}
+
+\paragraph{What a converged loop looks like} (the figures on the next pages; numbers from \tool{logs/verbose\_good.log}):
+\begin{itemize}
+  \item $K$ moves in one direction, from $K_1$ towards its final value, in steps that shrink every round: the black dots
+        ($K_f$) and the red squares ($\kappa_f$) meet.
+  \item $|K - \kappa|$ falls by a factor of about 6--18 per round once the loop is under way: $0.2711 \to 0.0149 \to
+        0.0010$ in example 1, $0.2601 \to 0.1844 \to 0.0322 \to 0.0045 \to 0.0006$ in example 4. It crosses the 0.001
+        line after 3--5 rounds.
+  \item The amplitudes settle: in the last round they change by at most $0.16\PE$ (per-example tables, ``change'').
+  \item At the end $\kappa$ and $K$ differ by less than 0.001, so the sources ($\times\kappa$) and the SIAB pixels
+        without a source ($\times K$) are corrected with the same factor, and the result does not depend on when the
+        loop stopped.
+\end{itemize}
+The events that did not converge differ in exactly these points (Section~\ref{sec:what}): in the five cycles
+$|K - \kappa|$ does not shrink at all (it stays between 0.0137 and 0.5665, Table~\ref{tab:events}), and in the drifting
+event it shrinks only by a factor of about 1.4 per round (0.0031, 0.0022, 0.0016, 0.0012 in fits 18--21)
+\tool{logs/verbose.log}. The examples were chosen to have only real secondaries; most converged events do have a
+crosstalk-only one (Section~\ref{sec:what}), so having one is not by itself what makes a loop fail.
+
+\input{figures/good_pages.tex}
+\clearpage
+%=====================================================================================================
+\section{Which events did not converge}
+\label{sec:which}
+The write-up of the multi-source crosstalk correction~\cite{WU} says that the mode-B loop ``reached 20 rounds without
+converging in 2, 3, 0, 1 events'' at $M = 2$, 3, 4, 5 sources \wu{Sec.~10.6, p.~21} (also \wu{Sec.~8, p.~14}). Those
+counts are the rows of \path{../primaryM/index.txt} with column~13 (\texttt{converged}) equal to 0
+\tool{../../Writeup/MakeWriteupFigures.C:141,155}. This file selects the same rows
+\tool{make\_notconverged.sh} (step 1) and finds the same 2, 3, 0, 1 events (Table~\ref{tab:events}). ``Page'' is the row's
+first column, which is the event's page in every \texttt{primaryM\_*.pdf} of that folder
+\tool{../README.txt}.
+
+\paragraph{Check.} The events were run again with the code copy the write-up uses (md5 equal to
+\path{../work/applytemplatesNsource.C}, \path{../work/fitNsource.h}, \path{../work/fit2primary.h}; \path{build/md5.txt})
+with \texttt{VERBOSE = 1}, which prints $\kappa_f$, the amplitudes and $K_f$ for every round \tool{logs/verbose.log}.
+The re-run's \texttt{summary.txt} and \texttt{camera\_pe.txt} equal the stored ones in all \NEv{} folders, and in the
+four converged examples' folders \tool{logs/verbose\_good.log}, except for the first line (run date)
+\tool{make\_notconverged.sh} (step 3). Nothing outside this folder was written.
+
+\begin{table}[H]\centering\small
+\caption{The \NEv{} events. Sources: primary first, raw PE before any correction; ``sat.'' = saturated.
+$K$ ($\kappa = 1$) = $K_1$; $\kappa_{21}$ and $K_{21}$ = the scales the correction used. From \tool{logs/verbose.log}.}
+\label{tab:events}
+\resizebox{\textwidth}{!}{\input{figures/tab_events.tex}}
+\end{table}
+
+\begin{table}[H]\centering\small
+\caption{What the loop did and what the correction left. Crosstalk-only secondaries = secondaries below $20\PE$ once
+the other sources' crosstalk is removed. rms in PE, before $\to$ after the correction; SIAB = SIAB pixels without a
+source (corrected $\times K_{21}$); quadrant = the 48 quadrant pixels outside the SIAB (corrected $\times 1$). Flags as in
+\texttt{index.txt} column 24. From \tool{logs/verbose.log}.}
+\label{tab:loop}
+\resizebox{\textwidth}{!}{\input{figures/tab_events2.tex}}
+\end{table}
+
+%=====================================================================================================
+\section{What the loop did}
+\label{sec:what}
+All numbers below are in Tables~\ref{tab:events}--\ref{tab:loop}, the per-event tables and the per-event figures,
+all read from \tool{logs/verbose.log}.
+\begin{itemize}
+  \item \textbf{\NCycle{} of the \NEv{} events cycle between two values of $K$} in alternate fits, so
+        $|K - \kappa|$ stays at the distance between the two values and never falls below 0.001. From round 3 or 4
+        on, $K_r = K_{r+2}$ to $10^{-4}$ (per-event figures, top). The two values are 0.57, 0.48 and 0.15 apart in
+        events 1, 2 and 4, but only 0.029 and 0.014 apart in events 3 and 5 (Table~\ref{tab:events}).
+  \item \textbf{The remaining \NDrift{} event} (\texttt{20250928\_092136\_0000\_E22}, $M = 5$, saturated primary P167)
+        does not cycle: $K$ rises in every fit, from $K_1 = \KoneFive$ to $K_{21} = 4.6873$, while its four secondaries'
+        amplitudes fall in every fit; $|K - \kappa|$ shrinks each round and is 0.0012 in the last fit, just above the
+        tolerance. Its $K$ near 4.7 means the SIAB pixels without a source show about 4.7 times the predicted
+        crosstalk.
+  \item \textbf{Every one of the \NEv{} events has at least one crosstalk-only secondary} (Table~\ref{tab:loop}). This
+        is common in all events: $483/795$, $746/795$, $791/795$ and $792/795$ events at $M = 2$--$5$ have one
+        \tool{../../Writeup/figures/numbers.tex} (\texttt{XoEv}), so it does not single these events out at $M \ge 3$.
+  \item \textbf{In the wide cycles the crosstalk-only secondary flips.} In events 1, 2 and 4 its amplitude jumps
+        between $3.16$ and $16.57\PE$ (P154), $4.63$ and $17.36\PE$ (P105) and $-1.83$ and $7.72\PE$ (P65) in
+        alternate fits, while the primaries move by $0.24$, $0.45$ and $3.99\PE$. In the narrow cycles (events 3, 5)
+        no amplitude moves by more than $1.05\PE$ (per-event tables, ``swing'').
+  \item \textbf{So the corrected value of a source, $y - \kappa z$, depends on where the loop stopped.} For a source
+        pixel the correction subtracts $\kappa$ times $z$, the other sources' predicted crosstalk built from the last
+        fit's amplitudes and times \tool{applytemplatesNsource.C:150-154,188-191}; ``PE after the others' crosstalk'' is
+        its largest value in samples 230--250 (line 205). Stopping the loop one round earlier (fit 20 instead of 21 =
+        the other half of each cycle; same code with the round limit 19, \tool{make\_notconverged.sh} step 2c) gives
+        \tool{logs/phaseswap.txt}:
+        \begin{itemize}
+          \item crosstalk-only secondaries $15.64 \to 7.83\PE$ (P154), $14.99 \to 8.38\PE$ (P105),
+                $11.48 \to 2.21\PE$ (P65); primaries by at most $2.93\PE$ (P69: $65.39 \to 62.46\PE$);
+          \item SIAB pixels without a source, mean rms after the correction: $1.16 \to 2.22\PE$ in event 1,
+                $1.81 \to 1.63\PE$ in event 2, $1.31 \to 1.29\PE$ in event 4; quadrant pixels by at most $0.16\PE$;
+          \item narrow cycles (events 3, 5): sources by at most $1.28\PE$, SIAB rms by at most $0.13\PE$; the drifting
+                event by at most $0.01\PE$.
+        \end{itemize}
+        No secondary crosses $20\PE$ either way, so the crosstalk-only class is the same in both halves. Which half is
+        stored is set by the round limit (20), not by which half fits better: in event 1 the stored half leaves the SIAB
+        pixels at their noise ($1.16\PE$), in event 2 it is the worse of the two. Neither half satisfies $\kappa = K$, so
+        neither is the loop's answer; a damped update (e.g.\ $\kappa_{f+1} = (\kappa_f + K_f)/2$) might reach one, but
+        has not been tried.
+\end{itemize}
+
+%=====================================================================================================
+\section{The event pages}
+\label{sec:pages}
+After each event's header page come its seven pages from \path{../primaryM/event_<label>/}, in this order
+\tool{../README.txt}; the folder's pages were redrawn on 2026-11-08 with thinner lines and the quadrant page, with the
+same fit \tool{../../Writeup/README.md}:
+\begin{enumerate}
+  \item \texttt{camera\_before\_after.pdf}: cameras before / after on the before scale / after on its own scale, and the
+        trace row (light grey other quadrants, dark grey same quadrant not SIAB, purple SIAB pixels without a source,
+        green the sources; dark purple = SIAB average, black = same-quadrant-not-SIAB average);
+  \item \texttt{before.pdf}: before the correction (camera + every channel's trace);
+  \item \texttt{after\_same\_scale.pdf}: after, on the before scale;
+  \item \texttt{after\_own\_scale.pdf}: after, on its own scale;
+  \item \texttt{fit.pdf}: the sources' joint fit, one panel per source;
+  \item \texttt{ksum\_explained.pdf}: how $K$ is found from the SIAB pixels without a source (average trace);
+  \item \texttt{quadrant.pdf}: the primary's whole $8\times 8$ quadrant, one trace panel per pixel in camera layout:
+        black before, red dashed subtracted, magenta after.
+\end{enumerate}
+These pages show the final state of the loop (fit 21). Each page is bookmarked under its event.
+
+\begin{thebibliography}{9}
+\bibitem{XT}
+Trinity Demonstrator analysis note, ``Measuring and removing electronic crosstalk'', Implementation concept v2.1,
+November 3, 2026. File \path{~/crosstalkremoval/trinity_crosstalk_implementation-2.pdf}.
+\bibitem{WU}
+``Removing crosstalk from several sources in one SIAB'', \path{~/crosstalkremoval/multiprimary/Writeup/MultiSourceCrosstalk.pdf}
+(built 9 November 2026 12:43, md5 \texttt{2d9a4be4c83f364bfa2243764b47bb3a}); its \path{README.md} for the page folders.
+\end{thebibliography}
+
+%=====================================================================================================
+\input{figures/event_pages.tex}
+
+\end{document}

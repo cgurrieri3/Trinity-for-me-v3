@@ -1,0 +1,6 @@
+# pick_samples.sh 2026-11-06 20:30:50: first stored event per N (time order) among 40 finished nights of scan_all
+20241012 Merged_CoBo0_AsAd0_2024-10-12T10:38:30.953_0000.root 70 2
+20241012 Merged_CoBo0_AsAd0_2024-10-12T10:38:30.953_0000.root 118 3
+20241012 Merged_CoBo0_AsAd0_2024-10-12T10:42:30.649_0000.root 107 4
+20241012 Merged_CoBo0_AsAd0_2024-10-12T10:54:30.960_0000.root 146 5
+20241012 Merged_CoBo0_AsAd0_2024-10-12T11:30:30.954_0000.root 212 6

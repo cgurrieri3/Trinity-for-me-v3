@@ -1,0 +1,4 @@
+# pick_real.sh 2026-11-06 21:14:45: first event per N with no crosstalk-only secondary, from applied_all/applied_summary.txt
+20241022 Merged_CoBo0_AsAd0_2024-10-22T03:04:57.576_0000.root 0 3
+20241022 Merged_CoBo0_AsAd0_2024-10-22T06:12:57.551_0000.root 2 4
+20250820 Merged_CoBo0_AsAd0_2025-08-20T05:48:26.738_0000.root 28 5

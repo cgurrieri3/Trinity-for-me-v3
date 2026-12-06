@@ -1,0 +1,4 @@
+/projects/cos-lab-aotte6/cos-4a17118/Trinity/TrinityDemonstrator/DataAnalysis/MergedData/Output/20260107/Merged_CoBo0_AsAd0_2026-01-07T16:09:09.546_0000.root
+/projects/cos-lab-aotte6/cos-4a17118/Trinity/TrinityDemonstrator/DataAnalysis/MergedData/Output/20260107/Merged_CoBo0_AsAd0_2026-01-07T16:10:49.551_0000.root
+/projects/cos-lab-aotte6/cos-4a17118/Trinity/TrinityDemonstrator/DataAnalysis/MergedData/Output/20260107/Merged_CoBo0_AsAd0_2026-01-07T16:12:49.549_0000.root
+/projects/cos-lab-aotte6/cos-4a17118/Trinity/TrinityDemonstrator/DataAnalysis/MergedData/Output/20260107/Merged_CoBo0_AsAd0_2026-01-07T16:14:49.478_0000.root

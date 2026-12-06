@@ -1,0 +1,20 @@
+% Flowchart_standalone.tex (2026-11-16): the flowchart of CrosstalkRemoval.tex on its own page, for e-mail / slides.
+% Built by make_writeup.sh (or: latexmk -pdf -jobname=Flowchart Flowchart_standalone.tex) -> Flowchart.pdf (pdfcrop) + Flowchart.png.
+\documentclass[11pt]{article}
+\usepackage[paperwidth=17.6cm, paperheight=44cm, margin=0.35cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,fit}
+\input{figures/fc_numbers.tex}
+\pagestyle{empty}
+\begin{document}
+\noindent\centering
+{\normalsize\textbf{How the crosstalk is removed from one event}}\\[-1pt]
+{\scriptsize Blue = the crosstalk model \texttt{allsignal/CrosstalkRemoval.h} (md5 \ModelMDnow, 20 Nov); orange = one round inside every
+stage of 4b. Typewriter = the line the program prints at that step (\texttt{<..>} = a value). Grey = function and line in the
+code. Delays $\delta$ are in ns (10\,ns per sample).}\\[4pt]
+\input{Flowchart_tikz.tex}
+\end{document}

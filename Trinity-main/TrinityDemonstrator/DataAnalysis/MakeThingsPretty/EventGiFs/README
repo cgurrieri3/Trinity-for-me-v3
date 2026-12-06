@@ -1,0 +1,59 @@
+Makes an animated gif of one event: one camera image per time bin, played at FramesPerSecond (PlotEventGif.h).
+The file decides what it is: a file with a "Sim" tree is a simulation, anything else is demonstrator data.
+The formatting is the same as CreateCameraImageFromHist (sky on top, SIAB boxes, Sky/Ground line).
+Above the camera there are four lines: the file name, the event and time bin (changing with each frame),
+and two lines of event information:
+- sims: the same truth EventCleaning writes on its event display, with the same formulas:
+        Neutrino Energy, Emergence Angle, Distance to Emergence Point, Distance to Decay Point
+- data: the event time, tb_time (10 ns ticks since the Unix epoch) as YYYY-MM-DD hh:mm:ss.mmm UTC,
+        and the door status from the event's HV bias and largest HV current, with the file database's
+        operation-mode rule (AncillaryData/file_database/NightlyClassificationScripts/NightlyClassification.cpp):
+          44.0 V: > 4.0 mA door open, <= 4.0 mA door closed
+          41.5 V: >= 3.5 mA door open (extended moon)
+          anything else (e.g. the 42 V nights of Oct.-Nov. 2024): door unknown, the bias and current are shown
+The camera pixels are square: the margins are set from the canvas's real size in screen pixels
+(SetSquareFrameMargins), and stdout prints the drawn frame size for every gif.
+Data and sims (_tdem) both come in sky down and ground up, so both are flipped in both camera axes by
+the same code (FillCamera), like the stills, and the sky is on top.
+- data: the Sky/Ground line goes by the night's row ratio (y=11.5 before Oct. 2025, y=8.5 from then on).
+- sims: the Sky/Ground line is the horizon for the tilt (SEvent tilt, or the Tilt_ folder in the path),
+        in the flipped picture: y = 7.5 - (90 - tilt)/0.242, so Tilt_90 puts it on the camera centre.
+        It is the same formula EventCleaning's DrawSimHorizon uses.
+
+How to remake the executable
+>./compile_script.sh
+(or ./compile_script.sh clean first)
+
+How to run
+>./run_script.sh /DataAnalysis/MakeThingsPretty/EventGiFs/EventGifs.txt
+
+or from inside s_cgroup
+> ./MakeEventGif /DataAnalysis/MakeThingsPretty/EventGiFs/EventGifs.txt /cedar/
+
+gifs are created in ./Gifs as <Output>_<input file name without .root>_E<event>.gif
+e.g. DoorClosedMuon2_Merged_CoBo0_AsAd0_2025-02-25T03:29:58.499_0000_E10.gif
+
+
+Gif list file, one row per request, no spaces:
+Output,File,Event,FirstTimeBin,LastTimeBin
+
+- Output: name for the gif, the input file name and event number are added to it
+- File:   full path, either a merged data file or a sim _tdem.root file
+    data: /cedar/DataAnalysis/MergedData/Output/<night>/Merged_....root
+    sims: /cedar/simdata/sofiadata/20260827_taudavid/<run>/CARE/Tilt_90.000000/<shower>_tdem.root
+- Event:  Test tree entry number, or "all" for every triggered event in the file
+          (for sims "all" skips the thrown showers that never triggered, their traces are flat)
+- FirstTimeBin,LastTimeBin: optional, leave them off to use the defaults
+    data: DataFirstTimeBin-DataLastTimeBin in PlotEventGif.h, now 225-265 (the pulse sits around bin 239)
+    sims: SimFirstTimeBin-SimLastTimeBin, now 156-230 (the CARE trace starts at bin 156 of the 512-sample
+          trace, pulses sit around 176-200)
+
+Calibration
+- data: the night's flasher calibration from flasher_calibration/Output (CamFlasher44, or CamFlasher on 2025 nights)
+        and the SiPM gain of each pixel, pedestal = mean of samples 0-99. Same as EventCleaning.
+        Most June 2026 flasher files are all NaN, those pixels come out as 0 PE with a WARNING.
+- sims: 24.1 ADC per PE, pedestal = mean of samples 157-166. Same as EventCleaning.
+
+PrintFrameDiagnostics in PlotEventGif.h prints the brightest pixel and camera sum for every frame.
+PrintEventInfoDiagnostics prints the inputs behind the info lines (sim truth vectors, or tb_time, the
+seconds since the run start in the file name, every HV bias and current) and the camera frame size in px.

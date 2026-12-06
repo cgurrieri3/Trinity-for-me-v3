@@ -1,0 +1,109 @@
+Makes an animated gif of one event's cleaned image in time, two cameras side by side:
+- left:  the PE of every cleaned pixel at the time bin of the frame. The colour scale is the same on every
+         frame (0 to the brightest cleaned pixel on any frame), so a pixel brightens as its pulse comes in,
+         peaks, and goes dark again as the pulse falls. Pixels outside the cleaned image stay white.
+- right: each cleaned pixel's own peak time bin, the same map as the cleaning's PeakTime<EV> (numbers,
+         green-to-purple colours, time gradient arrow). It does not change from frame to frame; the pixels
+         that peak in the frame's time bin get a white outline on BOTH cameras, and a white bar on the
+         right colour bar marks the frame's time bin.
+The first frame is the cleaned image itself with every pixel at its OWN peak time bin, the image panel 3 of
+the cleaning PDF shows (DrawPeakAmplitudeDisplay, PixelSignals::PeakPE). It has no one time bin, so nothing is
+outlined or marked on the colour bar there. Then one frame per time bin, from BinsBeforeFirstRise (3) bins before the earliest
+cleaned pixel's rise bin to BinsAfterLastPeak (15) bins after the latest cleaned pixel's peak bin, and the
+gif loops back to the cleaned image.
+
+The cleaned pixels are the panel-3 pixels of event_cleaning/TimeWalkCleaning (triggered pixel + 8 PE seed
+stage + 4 PE extension stage). This tool #includes the cleaning's EventCleaning.h and calls its own
+functions (pedestal, peak search window, saturation, rise bin, calibration, triggered pixel, snapshot,
+RunTimeWalk), in the order of the cleaning's event loop (MeasureCleanedEvent). So nothing is copied: when
+the cleaning's settings or code change, rebuild here and the gif follows. (TimeWalkGiFs copies the walk
+instead and is still on the 2026-10-07 settings.)
+The cleaning's cuts (flags 1-4, 9) are not rerun: the gif shows the panel-3 pixels whether or not the event
+is kept. Pick events that are flag 5 in the cleaning's EventInfo, or from the cleaning PDF.
+
+
+How to remake the executable
+>./compile_script.sh
+(./compile_script.sh clean first for a full rebuild.) The Makefile compiles the cleaning's PlotHelp, PCA,
+EventInfo and EventInfoDict here and makes every object depend on the cleaning's headers, so a plain
+./compile_script.sh rebuilds after the cleaning changes. It copies the cleaning's EventInfoDict_rdict.pcm
+next to the binary.
+
+How to run
+>./run_script.sh /DataAnalysis/MakeThingsPretty/CleanedPixelTimingGifs/CleanedPixelTimingGifs.txt
+
+RISE_FRACTION=<percent>, TIME_WINDOW=<n> and SATURATED_MODEL=<0|1|2> work the same way as for the
+cleaning's run_script.sh (the cleaning's ReadRunSettingsFromEnvironment reads them), e.g.
+>TIME_WINDOW=2 ./run_script.sh /DataAnalysis/MakeThingsPretty/CleanedPixelTimingGifs/CleanedPixelTimingGifs.txt
+
+gifs are created in ./Gifs as <Output>_E<event>_tw_<n>_rf_<percent>_sm_<model>.gif
+A run of the 12 rows in CleanedPixelTimingGifs.txt takes about 85 s.
+
+
+Gif list file, one row per event, no spaces:
+Output,File,Event
+
+- Output: name for the gif, the event number and settings are added to it
+- File:   full path, either a merged data file or a sim _tdem.root file
+    data: /cedar/DataAnalysis/MergedData/Output/<night>/Merged_....root
+    sims: /cedar/simdata/sofiadata/20260924_taudavid/<run>/CARE/Tilt_90.000000/<shower>_tdem.root
+- Event:  Test tree entry number (the E# of the cleaning PDF for data; for sims the gif prints the
+          sim event number next to it, and for 20260924 the two are the same)
+
+
+What the frames show
+- white outline:  the pixel's own peak bin is the frame's time bin (on both cameras)
+- black outline:  the triggered pixel
+- black dot in a pixel's corner: saturated pixel (railed in the peak search window)
+- dashed line + S arrow: the horizon, as the cleaning draws it (sims from the tilt, data from the night)
+- red lines (left only): MUSIC boundaries, as on the cleaning's panels
+- the numbers on the left are PE at the frame's time bin (first frame: at each pixel's own peak), on the
+  right the peak time bin
+- the time line gives the frame's bin relative to the triggered pixel's peak bin (the cleaning's snapshot bin)
+- "PE at a time bin" is the cleaning's PixelSignals::PEAtBin: (pedestal - sample) x calibration factor,
+  0 when the sample is above the pedestal. So the negative half of a ringing pixel reads 0 PE (dark).
+- saturated pixels: every frame reads the trace, so a saturated pixel shows its saturation level, as on
+  panel 3 of the cleaning PDF. SATURATED_MODEL changes only the snapshot image (EventInfo, the size printed
+  as "at the snapshot bin"), which the gif does not show; the cleaned pixels themselves do not depend on it.
+- a cleaned pixel with 0 PE is painted in the darkest colour (NoSignalFillPE), not left white, so the
+  cleaned image keeps its shape.
+
+
+Settings at the top of PlotCleanedPixelTimingGif.h
+- frame delays (CleanedImageFrameDelay, TimeBinFrameDelay, LastFrameDelay), in centiseconds
+- BinsBeforeFirstRise / BinsAfterLastPeak: which time bins get a frame
+- ShowPENumbers: PE printed on the left camera
+- PrintPixelTimeline: per cleaned pixel (rise bin, peak bin and PE, snapshot PE, brightest frame) and per
+  frame (summed PE of the cleaned pixels, pixels peaking now) lines, plus a check line: unsaturated cleaned
+  pixels whose brightest frame is not their peak bin (their pulse is brightest outside the cleaning's
+  peak search window, data 230-249, sims 175-220)
+- PrintWalkDiagnostics: the cleaning's own "admitted/rejected" time-walk printout
+
+The gif loops for ever. ROOT 6.30 reads "gif++N" as the last frame's delay AND the number of loops (N = 150
+stops after 150 loops), so the last time bin is written with "gif+N" and one extra copy with "gif++" (no
+delay) only sets the loop.
+
+Calibration is the cleaning's (flasher x SiPM gain for data, 24.1 ADC per PE for sims). Nights whose flasher
+file has no CamFlasher44 histogram make no gif: ExACT crashes there and the cleaning has no cleaned image
+either. The tool checks for it and says so. On 2026-10-27 only 34 nights of flasher_calibration/Output had
+CamFlasher44: 20250517, 20260125, 20260331, 20260511 and 20260601-20260630 (plus all1new, which the sims use);
+every other file there holds only the old CamFlasher histogram.
+
+Camera orientation (checked 2026-10-27): the raw layout (IPlotTools::FindBin) has the sky at the BOTTOM for data
+and for CARE sims (_tdem) alike, and the cleaning's CameraBin turns both by 180 deg, so the gif is sky up for
+both and CARE needs no extra flip. Check on 213 triggered 20260924_taudavid sims (60 runs) against the SEvent
+truth (telescope, shower start, direction, XMax): later light always comes from higher elevation (the shower
+climbs toward the telescope), and on the raw layout the later pixels sit at LOWER rows in 203 of 213 events;
+the predicted elevation of shower max and the raw image row correlate at -0.72. Left-right could not be checked
+this way (SEvent has no telescope pointing azimuth).
+
+Events in CleanedPixelTimingGifs.txt (2026-10-27)
+- sims: 20260924_00065601 E138, and the user's named showers from EventGiFs/EventGifs.txt Large6, Large2,
+  Medium1, Medium6, Small3 (different sizes, directions and peak-time spreads; Large6 and Large2 have saturated
+  cleaned pixels)
+- data, all 20250517 (the only 2025 night with a CamFlasher44 calibration), kept (flag 5) by the cleaning:
+  04:23 E13 (63 px, whole 16-pixel blocks lit), and five picked from the kept events that light no complete
+  16-pixel ID block (pickup lights whole blocks): 07:27 E29 (W/L 0.43, peaks 236-245), 07:21 E13 (peaks
+  232-246), 04:21 E27 (brightest pixel of the night, 126.5 PE), 06:39 E21 (compact, peaks 239-241) and
+  08:15 E247 from the high-rate stretch (the kept rate goes from ~35 per 2-minute file to 933 at 08:03,
+  then falls; those images are wide and faint). Each matches the cleaning's stored pixel count and size.

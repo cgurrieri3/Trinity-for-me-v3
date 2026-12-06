@@ -1,0 +1,99 @@
+% ModeDiagram_tikz.tex (2026-11-09) -- the mode A / mode B diagram. Input by MultiSourceCrosstalk.tex (Fig. modes) and by
+% ModeDiagram_standalone.tex. Needs: tikz (arrows.meta, calc), xcolor, graphicx, amsmath, figures/modes_numbers.tex.
+% The panels figures/modes_*.pdf and every number (\Md...) are written by ModeDiagram.C; nothing here is typed by hand
+% except the step names and the text. Colours = the ROOT colours of the panels (applytemplatesNsource.C / ModeDiagram.C).
+\definecolor{mdModel}{HTML}{CC0000}% kRed+1: joint model, predicted average
+\definecolor{mdOwn}{HTML}{0066CC}% kAzure+2: own pulse
+\definecolor{mdCross}{HTML}{009900}% kGreen+2: kappa x the other source's crosstalk
+\definecolor{mdK}{HTML}{FF6600}% kOrange+7: K x Zbar
+\definecolor{mdSIAB}{HTML}{9933FF}% kViolet+1: SIAB pixels without a source
+\definecolor{mdPrim}{HTML}{1B7F3B}% primary in the before / after panels
+\definecolor{mdSec}{HTML}{9A4A12}% secondary in the before / after panels
+\definecolor{mdAline}{HTML}{0066CC}\definecolor{mdAfill}{HTML}{EAF2FB}% mode A column
+\definecolor{mdBline}{HTML}{C05000}\definecolor{mdBfill}{HTML}{FCEFE6}% mode B column
+\begin{tikzpicture}[
+  font=\scriptsize,
+  wide/.style={draw=black!55, rounded corners=2pt, inner sep=2.5pt, text width=15.5cm, align=center, anchor=north},
+  colA/.style={draw=mdAline, line width=0.6pt, fill=mdAfill!40, rounded corners=2pt, inner sep=2.5pt, text width=7.4cm, align=left, anchor=north},
+  colB/.style={draw=mdBline, line width=0.6pt, fill=mdBfill!40, rounded corners=2pt, inner sep=2.5pt, text width=7.4cm, align=left, anchor=north},
+  arr/.style={-{Stealth[length=2.2mm, width=1.7mm]}, line width=0.9pt, black!65}]
+\def\mdX{3.92}% column centres at -/+ this, cm
+\def\mdW{7.3cm}% panel width
+\def\mdGap{0.32}% vertical gap between rows, cm
+% the top of the next row: below the LOWER of the two boxes of this row, so the rows line up across the columns
+\def\mdNextRow#1#2#3{\path let \p1 = (#1.south), \p2 = (#2.south) in coordinate (#3) at (0, {min(\y1, \y2)});}
+% ---------------------------------------------------------------- 1. before
+\node[wide] (before) at (0,0) {%
+  {\footnotesize\textbf{1. Before.}} Event \texttt{\MdEvent}: primary P\MdPrimPix{} and secondary P\MdSecPix{} in one
+  SIAB (\mbox{$M = \MdMTwo$}). Each raw trace holds its own pulse \emph{and} the other source's crosstalk.\\[1pt]
+  \includegraphics[width=9.4cm]{figures/modes_before.pdf}};
+% ---------------------------------------------------------------- column heads
+\node[colA, align=center, fill=mdAfill] (hA) at ($(before.south) + (-\mdX, -0.55)$) {%
+  {\small\textbf{MODE A}} (not used): \mbox{$\boldsymbol{\kappa = 1}$ \textbf{always}}\\
+  the other source's crosstalk enters fit and correction $\times 1$};
+\node[colB, align=center, fill=mdBfill] (hB) at ($(before.south) + (\mdX, -0.55)$) {%
+  {\small\textbf{MODE B}} (used): \mbox{$\boldsymbol{\kappa = K}$, \textbf{iterated}}\\
+  the other source's crosstalk $\times K$, like the SIAB pixels};
+\draw[arr] ($(before.south) + (-0.3, 0)$) -- (hA.north);
+\draw[arr] ($(before.south) + (0.3, 0)$) -- (hB.north);
+% ---------------------------------------------------------------- 2. joint fit
+\mdNextRow{hA}{hB}{r2}
+\node[colA] (fitA) at ($(r2) + (-\mdX, -\mdGap)$) {%
+  {\footnotesize\textbf{2. Joint fit}} (Eq.~\ref{eq:model}). Free: $A_1, t_1, A_2, t_2$. Fixed: $\boldsymbol{\kappa = 1}$.\\
+  $y_{j_1} = A_1 T_{j_1j_1}(t - t_1) + \mathbf{1}\times X_{j_1j_2}(t - t_2; A_2)$, same for $j_2$\\
+  \includegraphics[width=\mdW]{figures/modes_fitA.pdf}\\
+  {\scriptsize $\bullet$ data, \textcolor{mdModel}{model}, \textcolor{mdOwn}{own pulse}, \textcolor{mdCross}{$\kappa\,\times$
+  other's crosstalk}; yellow: fit window.} Joint $\chi^2/\nu = \MdChiA$ (single fits \MdChiS)};
+\node[colB] (fitB) at ($(r2) + (\mdX, -\mdGap)$) {%
+  {\footnotesize\textbf{2. Joint fit}} (Eq.~\ref{eq:model}). Free: $A_1, t_1, A_2, t_2$. Fixed: $\boldsymbol{\kappa = \kappa^{(r)}}$.\\
+  $y_{j_1} = A_1 T_{j_1j_1}(t - t_1) + \kappa^{(r)} X_{j_1j_2}(t - t_2; A_2)$; last round: $\kappa = \MdKappaB$\\
+  \includegraphics[width=\mdW]{figures/modes_fitB.pdf}\\
+  {\scriptsize $\bullet$ data, \textcolor{mdModel}{model}, \textcolor{mdOwn}{own pulse}, \textcolor{mdCross}{$\kappa\,\times$
+  other's crosstalk}; yellow: fit window.} Joint $\chi^2/\nu = \MdChiB$ (single fits \MdChiS)};
+\draw[arr] (hA.south) -- (fitA.north);
+\draw[arr] (hB.south) -- (fitB.north);
+% ---------------------------------------------------------------- 3. K
+\mdNextRow{fitA}{fitB}{r3}
+\node[colA] (KA) at ($(r3) + (-\mdX, -\mdGap)$) {%
+  {\footnotesize\textbf{3. $\boldsymbol K$ from the \MdNSiab{} SIAB pixels without a source}} (Eq.~\ref{eq:K}), from the fit above\\
+  \includegraphics[width=\mdW]{figures/modes_KA.pdf}\\
+  {\scriptsize black: data average $\bar Y$; \textcolor{mdModel}{dashed: templates $\bar Z$}; \textcolor{mdK}{$K\bar Z$}.}
+  \mbox{$K = \MdKA$}, measured \textbf{once} and \textbf{not fed back}: the fit keeps $\kappa = 1$, $K$ goes to the SIAB
+  pixels only.};
+\node[colB] (KB) at ($(r3) + (\mdX, -\mdGap)$) {%
+  {\footnotesize\textbf{3. $\boldsymbol K$ from the \MdNSiab{} SIAB pixels without a source}} (Eq.~\ref{eq:K}), from the fit of round $r$\\
+  \includegraphics[width=\mdW]{figures/modes_KB.pdf}\\
+  {\scriptsize black: $\bar Y$; \textcolor{mdModel}{dashed: $\bar Z$}; \textcolor{mdK}{$K\bar Z$}.}
+  \textcolor{mdBline}{Then $\kappa^{(r+1)} = K^{(r)}$, back to step 2}, until $|K - \kappa| < 0.001$:\\
+  {\scriptsize \MdRoundList.}};
+\draw[arr] (fitA.south) -- (KA.north);
+\draw[arr] (fitB.south) -- (KB.north);
+% the mode-B loop: K back into the fit (orange, right of column B)
+\draw[arr, mdBline, line width=1.1pt] ($(KB.east) + (0, 0.5)$) -- ++(0.28, 0) |- ($(fitB.east) + (0, -0.5)$);
+% ---------------------------------------------------------------- 4. after
+\mdNextRow{KA}{KB}{r4}
+\node[colA] (afA) at ($(r4) + (-\mdX, -\mdGap)$) {%
+  {\footnotesize\textbf{4. After}} (Eq.~\ref{eq:clean}): sources $y - \mathbf{1}\times$ other's crosstalk; SIAB pixels $y - K z$
+  ($K = \MdKA$); quadrant $y - z$\\
+  \includegraphics[width=\mdW]{figures/modes_afterA.pdf}\\
+  {\scriptsize grey: before; \textcolor{mdPrim}{P\MdPrimPix}, \textcolor{mdSec}{P\MdSecPix{} (dashed)} after (peak in ADC);
+  \textcolor{mdSIAB}{SIAB pixels after}, black: their average.}};
+\node[colB] (afB) at ($(r4) + (\mdX, -\mdGap)$) {%
+  {\footnotesize\textbf{4. After}} (Eq.~\ref{eq:clean}): sources $y - \kappa\times$ other's crosstalk ($\kappa = \MdKappaB$); SIAB pixels
+  $y - K z$ ($K = \MdKB$); quadrant $y - z$\\
+  \includegraphics[width=\mdW]{figures/modes_afterB.pdf}\\
+  {\scriptsize grey: before; \textcolor{mdPrim}{P\MdPrimPix}, \textcolor{mdSec}{P\MdSecPix{} (dashed)} after (peak in ADC);
+  \textcolor{mdSIAB}{SIAB pixels after}, black: their average.}};
+\draw[arr] (KA.south) -- (afA.north);
+\draw[arr] (KB.south) -- (afB.north);
+% ---------------------------------------------------------------- result
+\mdNextRow{afA}{afB}{r5}
+\node[wide, align=left] (res) at ($(r5) + (0, -\mdGap)$) {%
+  \textbf{Mode A $\to$ mode B on this event:} P\MdPrimPix{} $A = \MdAoneA \to \MdAoneB\ADC$, P\MdSecPix{}
+  $A = \MdAtwoA \to \MdAtwoB\ADC$ (single fits \MdAoneS, \MdAtwoS); joint $\chi^2/\nu$ $\MdChiA \to \MdChiB$;
+  $K$ $\MdKA \to \MdKB$; SIAB rms after $\MdSibA \to \MdSibB\ADC$ (before \MdSibBefore, noise \MdSibNoise); quadrant
+  rms after $\MdQuaA \to \MdQuaB\ADC$. The only difference: the factor $\kappa$ on the other sources' crosstalk, in the fit
+  and in the sources' own correction.};
+\draw[arr] (afA.south) -- (afA.south |- res.north);
+\draw[arr] (afB.south) -- (afB.south |- res.north);
+\end{tikzpicture}

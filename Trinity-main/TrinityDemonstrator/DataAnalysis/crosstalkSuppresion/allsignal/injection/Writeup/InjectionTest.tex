@@ -1,0 +1,721 @@
+\documentclass[11pt]{article}
+
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\usepackage{xspace}
+
+% every number, setting and code line of this note: figures/numbers.tex (make_numbers.sh + MakeWriteupFigures.C); none is typed by hand
+\input{figures/numbers.tex}
+
+\captionsetup{font=small, labelfont=bf}
+\setlist{itemsep=2pt, topsep=4pt}
+\setlength{\emergencystretch}{8em}
+% figures of two rows of panels fill ~60 % of a page: let them sit on text pages instead of half-empty float pages
+\renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.8}\renewcommand{\textfraction}{0.07}\renewcommand{\floatpagefraction}{0.75}
+\renewcommand{\UrlBreaks}{\do\/\do\_\do\-\do\.\do\:}
+
+\newcommand{\ns}{\ensuremath{\,\mathrm{ns}}\xspace}
+\newcommand{\ADC}{\ensuremath{\,\mathrm{ADC}}\xspace}
+% Sources. \tool{file:line} = a line of code, of a log or of a record; paths relative to ~/crosstalkremoval/allsignal/injection/
+\def\toolsplit#1:#2\relax{#1\ifx\relax#2\relax\else:\allowbreak\toolstrip#2\fi}
+\def\toolstrip#1:{#1}
+\newcommand{\tool}[1]{\textsf{[}\texttt{\toolsplit#1:\relax}\textsf{]}}
+% decision n of ~/crosstalkremoval/multiprimary/DECISIONS.md with its line (found by make_numbers.sh)
+\newcommand{\dec}[1]{\textsf{[}decision~#1, \texttt{DECISIONS.md:\csname DecL#1\endcsname}\textsf{]}}
+\newcommand{\src}[1]{\footnote{#1}}
+\newcommand{\XR}{../CrosstalkRemoval.h.bak20261117\_pedrange}
+\newcommand{\Atrue}{A_{\rm true}}
+\newcommand{\ttrue}{t_{\rm true}}
+\newcommand{\xhat}{\hat{x}}
+
+\begin{document}
+\begin{center}
+{\LARGE Injection test of the crosstalk correction\par}\vspace{4pt}
+{\large Does the correction remove only crosstalk and keep each pixel's own signal?\par}\vspace{6pt}
+Trinity Demonstrator analysis --- \texttt{\textasciitilde/crosstalkremoval/allsignal/injection}\\[2pt] 24 November 2026
+\end{center}
+\thispagestyle{empty}
+
+\paragraph{Changes since 23 November 2026.}
+\begin{itemize}
+  \item New Section~\ref{sec:lv}: the same test on \LvNRowHosts{} events taken at a SiPM bias of 41.5\,V (\LvNRows{} injections, run on
+        24 November 2026 on the same model); its per-class tables are in Appendix~\ref{app:lv}. The 44\,V numbers did not change.
+  \item The figures carry the reference lines of the validation pages (Section~\ref{sec:refl}): $y = x$ (black solid), the
+        photon-statistics lines $C \pm \sqrt{\GainPE\,C}$ (black dashed) on the amplitude figures, $1 \pm \sqrt{1/(\GainPE\,C)}$ (grey dashed)
+        on the ratio figures, and the NSB band (light brown).
+  \item The 44\,V set holds \NHostsOdd{} event taken at another bias (\NInjOdd{} injections), found for this version
+        (Section~\ref{sec:inject}). It is kept in all results.
+  \item The validation pages have 14 pages per class (Section~\ref{sec:files}). The current model is \texttt{\ModelNow}: a switch
+        for the trigger-SIAB fallback was added \dec{115} (Section~\ref{sec:limits}).
+\end{itemize}
+
+\medskip\noindent
+This note is for anyone who wants to know whether the crosstalk correction can be trusted with a pixel's own light. It explains
+the test (Sections~\ref{sec:idea}--\ref{sec:measure}), checks the test itself (Section~\ref{sec:checks}), gives the results
+(Section~\ref{sec:results}), repeats them on events taken at 41.5\,V (Section~\ref{sec:lv}) and says what the test cannot show
+(Section~\ref{sec:limits}). The crosstalk correction itself is
+described in the note \emph{Removing crosstalk with a signal in every pixel}~\cite{CR}, called ``the crosstalk note'' below.
+Values are in ADC unless stated. Footnotes give the code line, log or decision record behind each statement; paths are
+relative to \path{~/crosstalkremoval/allsignal/injection/}.
+
+\section*{Summary}
+\begin{itemize}
+  \item A known pulse, together with the crosstalk it would cause, was added to real cosmic events, and the crosstalk correction
+        was run on the event with and without it: \NRows{} injections into \NRowHosts{} events from \NRowNights{} nights taken at a
+        SiPM bias of 44\,V (\NHostsOdd{} event at 42.0\,V), ten per event and pixel class, from \AtrueMin{} to \AtrueMax\ADC.
+  \item The difference of the two corrected traces of the injected pixel is the injected pulse minus whatever extra crosstalk the
+        correction subtracted because of it (eq.~\ref{eq:diff}). The pixel's own light and noise cancel in it.
+  \item For pixels in a SIAB without primaries (Q), in a quadrant without primaries (U) and for pulses added on top of a
+        primary (P), the correction keeps the injected pulse: its median recovered fraction is \DiffQUPLo--\DiffQUPHi{} at every
+        amplitude.
+  \item For SIAB mates of a primary (M) it keeps \DiffMLowLo--\DiffMLowHi{} below \SplitADC\ADC, \DiffMMid{} at
+        \SplitADC--320\ADC{} and \DiffMHighLo--\DiffMHighHi{} above. The loss matches, injection by injection, the extra crosstalk the
+        correction subtracts from the pixel once the pulse is there (Section~\ref{sec:mloss}).
+  \item The same test on \LvNRowHosts{} events taken at 41.5\,V (\LvNRows{} injections) gives the same picture: \LvDiffQUPLo--\LvDiffQUPHi{}
+        for Q, U and P, and \LvDiffMLowLo--\LvDiffMLowHi{} for M below \SplitADC\ADC{} (Section~\ref{sec:lv}).
+  \item The reconstructed time is in the same 10\ns sample as the true time for \SameHiLo--\SameHiHi\,\% of the injections above
+        \SplitADC\ADC{} and within one sample for at least \NearHiMin\,\% (Table~\ref{tab:time}).
+  \item The tested model is version \texttt{\ModelRun}. The current model (\texttt{\ModelNow}) has six changes since
+        (Section~\ref{sec:limits}); the test has not been rerun on it.
+\end{itemize}
+
+%=====================================================================================================
+\section{The idea}
+\label{sec:idea}
+The crosstalk correction predicts, for every bright pixel (a \emph{primary}), the crosstalk it puts into the other pixels of its
+SIAB (its 15 \emph{SIAB mates}) and of its quadrant (the other 48 pixels), and subtracts that prediction from the traces. The
+prediction is scaled by factors $K_S$ and $K_Q$ and shifted by delays $\delta_S$ and $\delta_Q$ that are fitted in every
+event~\cite{CR}. Checks so far asked whether the traces get quieter after the correction. They could not show whether the
+correction also removes some of a pixel's own light, because the true own light of a pixel in a real event is not known.
+
+The injection test makes it known. A pulse of known amplitude $\Atrue$ and time $\ttrue$ is added to one pixel $p$ of a real
+cosmic event, the \emph{host}, together with the crosstalk that pulse would put into $p$'s SIAB mates and quadrant. The host
+keeps its own light, noise and crosstalk, so the injected pulse sits in a real environment. The model then runs twice, on the
+host as it is (run $r_0$) and on the host with the injection (run $r_1$).\src{\tool{injectAllSignal.C:\LnRzero} and
+\tool{injectAllSignal.C:\LnRone}: the model's \texttt{Correct}, unchanged.} If the correction removes only crosstalk, the
+injected pulse must come out of $p$'s corrected trace unchanged.\src{Plan of the test: \dec{99}.}
+
+\paragraph{Four classes of injected pixel.} Whether the correction touches a pixel depends on its role in the event, so the
+injections are split by the role $p$ has in the host (Fig.~1 of the crosstalk note shows the camera's SIABs and
+quadrants).\src{\tool{injectAllSignal.C:\LnInClass}; roles \tool{\XR:\LnRole}.}
+\begin{itemize}
+  \item \textbf{M, SIAB mate}: a pixel that is not a primary, in a SIAB with primaries. Its own signal and the crosstalk it
+        receives are fitted together in that SIAB's fit.
+  \item \textbf{Q, quadrant pixel}: a pixel of a SIAB without primaries, in a quadrant with primaries. It receives the
+        quadrant step's correction.
+  \item \textbf{U, untouched quadrant}: a pixel of a quadrant with no primaries. The model leaves such a quadrant alone unless
+        the injection itself creates a primary there. U is the control.
+  \item \textbf{P, primary}: the pulse is added on top of a real, unsaturated primary.
+\end{itemize}
+In every class $p$ must be readable, not flat and not saturated in the host. Each class has its own page set
+(\path{batch250/InjectionValidation_<class>.pdf}); the classes are never drawn on one plot.
+
+%=====================================================================================================
+\section{How a pulse is injected}
+\label{sec:inject}
+
+\paragraph{Host events.} The hosts are cosmic events from the uniform every-fourth subset of the cosmic event list
+(\NEveryFour{} events), restricted to the \NEligible{} that have 1--16 primaries in the stored model result. Of these,
+\NHosts{} were drawn with a fixed seed (\HostSeed); they come from \NHostNights{} nights.\src{\tool{lists/make\_hosts.sh:\LnHostSel};
+\path{lists/hosts_250.txt}, \path{lists/hosts_eligible.txt}, \path{lists/every4_all.txt}.} Flasher events are not used.
+\NHostsFortyFour{} of the hosts were taken at a SiPM bias of 44\,V and \NHostsOdd{} at another bias: \texttt{\HostsOdd}, with
+\NInjOdd{} injections, which are part of every result of this set.\src{Column \texttt{bias\_V} of
+\path{../scan_all/nights/<night>/candidates.txt} for each host: \path{Writeup/logs/host_bias_250.txt}, written by \path{Writeup/make_numbers.sh}.}
+The hosts taken at 41.5\,V form a separate set (Section~\ref{sec:lv}).
+
+\paragraph{Ten injections per host and class.} Each host gets ten injections per class, each in its own copy of the event, so
+the injections never see each other. The amplitudes cover the whole range from $A_{\min} = 10\ADC$ to the pixel's saturation
+limit $A_{\max}$ in ten equal logarithmic steps; injection $j = 0, \dots, 9$ draws its amplitude inside step $j$:
+\begin{equation}
+  \Atrue = A_{\min}\,\left(\frac{A_{\max}}{A_{\min}}\right)^{(j + v)/10}, \qquad v \text{ uniform in } [0, 1).
+  \label{eq:ladder}
+\end{equation}
+$A_{\max}$ is the largest amplitude that keeps every raw sample of $p$ in 230--250 at least 2\ADC{} above the ADC floor, times
+0.98:\src{\tool{injectAllSignal.C:\LnAmax}, \tool{injectAllSignal.C:\LnLadder}; $A_{\min}$, the seed and the ten steps:
+\tool{injectAllSignal.C:\LnOpt}.}
+\begin{equation}
+  A_{\max} = 0.98 \min_{n = 230 \dots 250,\; P_p > 0.02} \frac{\mathrm{raw}_p(n) - 2}{P_p(10n - \ttrue)} .
+\end{equation}
+Over all injections $A_{\max}$ lies between \AmaxLo{} and \AmaxHi\ADC{} (5--95\,\%), median \AmaxMed\ADC. The pixel $p$ is
+drawn at random among the host's pixels of the class, anew for each injection.\src{\tool{injectAllSignal.C:\LnPick}.}
+
+\paragraph{Time.} The pulse peaks at $\ttrue = t_{\rm ref} + \Delta t$, where $t_{\rm ref}$ is the fitted time of the host's
+brightest pixel (its half-height time if it is saturated) and $\Delta t$ is uniform in 0--30\ns. A draw with $\ttrue/10$
+outside samples 230--250 would be drawn again.\src{\tool{injectAllSignal.C:\LnTref}, \tool{injectAllSignal.C:\LnDt},
+\tool{injectAllSignal.C:\LnTwin}.}
+
+\paragraph{The injected signal.} In signal units ($y$ = pedestal minus raw sample, so a pulse points up) pixel $p$ receives
+\begin{equation}
+  y^{\rm inj}_p(n) = \Atrue\, P_p(10n - \ttrue),
+  \label{eq:inj}
+\end{equation}
+and every other pixel $i$ of $p$'s SIAB and quadrant receives $p$'s library crosstalk at $K = 1$:
+\begin{equation}
+  y^{\rm inj}_i(n) = \begin{cases} \Atrue\, X_{pi}(10n - \ttrue) & \text{quadrant pixels, and SIAB mates if } \Atrue < 1500\ADC,\\
+                                    X^{\rm high}_{pi}(10n - \ttrue) & \text{SIAB mates if } \Atrue \ge 1500\ADC. \end{cases}
+  \label{eq:injx}
+\end{equation}
+Here $P_p(u)$ is the library's own-pulse template of $p$ (peak 1 at $u = 0$), $X_{pi}(u)$ the library's crosstalk template from $p$
+into $i$ per ADC of source amplitude, and $X^{\rm high}_{pi}(u)$ the library's fixed-shape mates template for bright sources,
+already in ADC.\src{\tool{injectAllSignal.C:\LnOwnPix}, \tool{injectAllSignal.C:\LnRecvSel},
+\tool{injectAllSignal.C:\LnRecv}; the 1500\ADC{} split \tool{../../library/CrosstalkTemplates.h:\LnSplit}; the own-pulse template
+\tool{../../library/CrosstalkTemplates.h:\LnPrimTmpl}.} These are the same templates the correction uses, so the injected
+crosstalk is exactly what the model expects at $K = 1$. Every injection has \NTermsMed{} receivers (15 mates + 48 quadrant
+pixels); \NCaseLow{} injections used the low mates case and \NCaseHigh{} the high one. All templates are zero before
+$u = -300\ns$, which keeps a known artefact at the start of the library templates out of the injection.\src{\tool{injectAllSignal.C:\LnOwnPix}
+($u \ge u_{\min}$, $u_{\min} = -300\ns$ in \tool{injectAllSignal.C:\LnOpt}); \dec{99}.}
+
+The injected raw traces are rounded to whole ADC and kept in the ADC range, as a real digitiser would do:
+\begin{equation}
+  \mathrm{raw}^{\rm inj}_i(n) = \min\!\big(4095,\ \max\big(0,\ \mathrm{round}(\mathrm{raw}_i(n) - y^{\rm inj}_i(n))\big)\big).
+  \label{eq:raw}
+\end{equation}
+A draw would be repeated if the injection made $p$ or any receiver reach the ADC floor in samples 230--250 (the test never injects
+saturation); no injection needed a second draw.\src{\tool{injectAllSignal.C:\LnClamp}, \tool{injectAllSignal.C:\LnSatCheck}; tries
+$> 1$: \NRetry{} rows of \path{batch250/injections.txt}.}
+
+%=====================================================================================================
+\section{How the result is measured}
+\label{sec:measure}
+
+\paragraph{Four traces of the injected pixel.} For pixel $p$ four signals are formed, each with its pedestal (mean of samples
+0--99) subtracted:\src{\tool{injectAllSignal.C:\LnTraces}--\LnFits; \texttt{SignalOf} \tool{injectAllSignal.C:\LnSignalOf}.}
+\begin{itemize}
+  \item \emph{before}: the injected raw trace, before any correction;
+  \item \emph{after}: the corrected trace of run $r_1$ (host + injection);
+  \item \emph{host}: the corrected trace of run $r_0$ (host alone);
+  \item \emph{difference}: host corrected minus injected corrected, $d(n) = \mathrm{corr}_0(n) - \mathrm{corr}_1(n)$, minus its
+        mean over samples 0--99.
+\end{itemize}
+
+\paragraph{Why the difference is the injected pulse.} The correction adds the predicted crosstalk $\xhat_p(n)$ (signal units) back
+to the raw trace, which removes the crosstalk dip: $\mathrm{corr}(n) = \mathrm{raw}(n) + \xhat_p(n)$. This holds on every stored
+trace of both runs to \CorrRelMax\ADC.\src{Checked by \tool{Writeup/MakeWriteupFigures.C} on all \NTraces{} injections of
+\path{batch250/traces_*.root} (branches \texttt{raw}, \texttt{raw\_inj}, \texttt{corr0}, \texttt{corr1}, \texttt{xsub0},
+\texttt{xsub1}); $\xhat$ = the column \texttt{xsub} \tool{injectAllSignal.C:\LnXsub}.} With eq.~(\ref{eq:raw}) the two corrected
+traces give
+\begin{equation}
+  d(n) = \mathrm{corr}_0(n) - \mathrm{corr}_1(n) = \Atrue\,P_p(10n - \ttrue) - \big[\xhat_{p,1}(n) - \xhat_{p,0}(n)\big],
+  \label{eq:diff}
+\end{equation}
+up to the rounding of eq.~(\ref{eq:raw}) (at most \RoundMax\ADC). Everything that is in the host trace --- the pixel's own light,
+its noise and the crosstalk it really receives --- is the same in both runs and cancels. What is left is the injected pulse
+minus the extra crosstalk the correction subtracts from $p$ because of the injection. A correction that removes only crosstalk
+gives $\xhat_{p,1} = \xhat_{p,0}$ and $d = \Atrue P_p$ exactly.\src{\tool{injectAllSignal.C:\LnDiff}.}
+
+\paragraph{The own-pulse fit.} Each of the four signals is fitted with $p$'s own-pulse template, as the model fits a primary:
+$k_0$ is the largest sample in 230--250, and $A$ and $t$ minimise
+\begin{equation}
+  \chi^2(A, t) = \sum_{n = k_0 - 4}^{k_0 + 6} \big[y(n) - A\,P_p(10n - t)\big]^2 ,
+  \label{eq:fit}
+\end{equation}
+with $A$ solved analytically and $t$ scanned in 0.25\ns steps over $\pm 10\ns$ around $10 k_0$, refined by a parabola through the
+three best points.\src{\tool{../../library/CrosstalkTemplates.h:\LnFitPrimary}; called by \tool{injectAllSignal.C:\LnFitOwn}.}
+This gives $A_{\rm before}, A_{\rm after}, A_{\rm host}, A_{\rm diff}$ and the matching times.
+
+\paragraph{Which fit is the result.} For M, Q and U the reconstructed amplitude and time are those of the corrected trace
+($A_{\rm after}$, $t_{\rm after}$): this is what an analysis would see. That fit includes the host's own light in $p$ and its noise.
+For P the corrected trace also holds the host primary, so the result is the difference fit ($A_{\rm diff}$, $t_{\rm diff}$). The
+difference fit is shown for every class as well, because it measures the correction alone (eq.~\ref{eq:diff}).\src{\dec{99}
+(a) and the P-class choice.}
+
+\paragraph{Was only the crosstalk removed?} The other half of the question is whether the correction, besides removing $p$'s
+injected crosstalk from the receivers, changes anything else. For the receivers of $p$ --- its SIAB mates, and separately the rest
+of its quadrant --- the change of the corrected signal, $e_i(n) = y_{i,1}(n) - y_{i,0}(n)$, is compared with the injected crosstalk
+over $u = 10n - \ttrue$ from $-50$ to $700\ns$:
+\begin{equation}
+  c = \frac{\mathrm{rms}_{i,n}\big(e_i(n)\big)}{\mathrm{rms}_{i,n}\big(y^{\rm inj}_i(n)\big)} .
+  \label{eq:coll}
+\end{equation}
+$c = 0$ means the injected crosstalk was removed exactly and nothing else changed; $c = 1$ means a change as large as the injected
+crosstalk itself, for example the injected crosstalk left in place.\src{\tool{injectAllSignal.C:\LnColl}; window
+\tool{\XR:\LnRes}; only readable, not flat, not saturated receivers.}
+
+\paragraph{Reference lines on the figures.}
+\label{sec:refl}
+The amplitude and ratio figures carry the reference lines of the validation pages.\src{\tool{../plotInjection.C:\LnPoisA},
+\tool{../plotInjection.C:\LnPoisR}, \tool{../plotInjection.C:\LnNsbA}; the choices: \dec{116}.} Below, $C = \Atrue$ in ADC.
+\begin{itemize}
+  \item \emph{Perfect recovery}: $y = x$ on the amplitude figures and 1 on the ratio figures, solid lines.
+  \item \emph{Photon statistics.} A pulse of $C$ ADC holds $N = C/g$ photoelectrons, where $g$ is the number of ADC counts per
+        photoelectron. Its Poisson spread of $\sqrt{N}$ photoelectrons is, in ADC,
+        \begin{equation}
+          A_{\rm error} = g\sqrt{C/g} = \sqrt{g\,C},
+          \label{eq:poisson}
+        \end{equation}
+        drawn as $C \pm A_{\rm error}$ (black dashed) on the amplitude figures. $g = \GainPE$ ADC per photoelectron at both bias
+        voltages: a value set for these figures, not a measured gain.\src{\tool{../README.txt:\LnReadmeG}; \dec{116}.}
+  \item \emph{Ratio lines}: $1 \pm \sqrt{1/(g\,C)}$ (grey dashed) on the ratio figures, as chosen for those figures \dec{116}. They
+        are not eq.~(\ref{eq:poisson}) divided by $C$, which would be $1 \pm \sqrt{g/C}$, $g = \GainPE$ times wider.
+  \item \emph{NSB band} (light brown): what the own-pulse fit returns from a pixel with no injected pulse. $n$ is the 16--84\,\% range
+        of $A_{\rm host}$ over all class-U injections, that is the fit of eq.~(\ref{eq:fit}) on the host's corrected trace of a pixel in a
+        quadrant without primaries: \NsbLo{} to \NsbHi\ADC{} in the 44\,V set (median \NsbMed\ADC, $N = \NsbN$) and \LvNsbLo{} to
+        \LvNsbHi\ADC{} in the 41.5\,V set (median \LvNsbMed\ADC, $N = \LvNsbN$).\src{\tool{../plotInjection.C:\LnNsb}; recomputed by
+        \tool{Writeup/MakeWriteupFigures.C}.} It is drawn as $C + n$ on the amplitude figures and as $1 + n/C$ on the $A_{\rm after}/\Atrue$
+        figures. It is not drawn for the difference trace, in which the host's noise cancels (eq.~\ref{eq:diff}).
+\end{itemize}
+The NSB band uses the same fit as the reconstructed amplitude, so it shows what that fit makes of noise alone. The fit starts at the
+largest sample in 230--250, so on an empty pixel it lands on the largest upward noise swing and $n$ is biased up (\NsbPosPct\,\% of
+the 44\,V values are positive). A class-U pixel can also hold shower light below 240\ADC.\src{\tool{../README.txt:\LnReadmeShower}.}
+
+\paragraph{An example.} Figure~\ref{fig:example} shows one injection of class M: pixel \ExPix{} (SIAB \ExSiab, quadrant
+\ExQuad) of event \texttt{\ExLabel}, whose brightest pixel (\ExRefPix) has \ExRefADC\ADC{} and which has \ExNprimHost{} primaries.
+A pulse of \ExA\ADC{} was injected at \ExT\ns. At this amplitude $p$ becomes a primary itself, so the injected event has
+\ExNprimInj{} primaries. The fits give $A_{\rm before} = \ExAbefore$, $A_{\rm after} = \ExAafter$, $A_{\rm host} = \ExAhost$ and
+$A_{\rm diff} = \ExAdiff\ADC$: the difference keeps \ExRatio{} of the injected pulse.\src{Row of \path{batch250/injections.txt}
+(\path{Writeup/make_numbers.sh}); pages 7--8 of \path{batch250/Examples_M.pdf}.}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.93\textwidth]{figures/example_a.pdf}\\[2pt]
+\includegraphics[width=0.93\textwidth]{figures/example_b.pdf}
+\caption{One injection of class M, \ExA\ADC{} into pixel \ExPix{} of event \texttt{\ExLabel}. Top: the raw traces as the model
+gets them (raw ADC, the pulse dips down): the host (grey), the host with the injection (orange, the model's input), the injected
+pulse alone drawn from the host's pedestal (black dashed) and the corrected injected trace (blue). Bottom: host corrected minus
+injected corrected (aqua) against the injected pulse $\Atrue P_p$ (black dashed), in signal units. The notes under each plot give
+the four fits. From \texttt{batch250/Examples\_M.pdf}, pages 7--8.}
+\label{fig:example}
+\end{figure}
+
+%=====================================================================================================
+\section{Checks of the test itself}
+\label{sec:checks}
+\begin{itemize}
+  \item \textbf{The injection is what eq.~(\ref{eq:raw}) says.} For every injection the driver compared the injected raw traces
+        with the host's: in $p$ and in all receivers $|\mathrm{raw} - \mathrm{raw}^{\rm inj} - y^{\rm inj}| \le 0.5\ADC$ (rounding),
+        the pedestal unchanged, every other pixel unchanged, $p$ never pushed below the ADC floor. All \NCheckOk{} injections
+        passed, \NCheckFail{} failed, and the run logs hold \NErrLines{} error or warning lines.\src{\tool{injectAllSignal.C:\LnCheck};
+        \tool{batch250/work/report.txt}.} Samples pushed above 4095 are cut there, as the ADC would; this happened to $p$ in
+        \NClip{} injections (\NClipM{} of class M, \NClipP{} of class P), each time inside samples 226--256, by up to
+        \ClipMax\ADC.\src{\tool{Writeup/MakeWriteupFigures.C} on \path{batch250/traces_*.root}.} There the injected pulse is
+        smaller than $\Atrue P_p$.
+  \item \textbf{A zero pulse changes nothing.} With $\Atrue = \NullAfix$ the \NNull{} injections of the null run changed
+        \NNullZero{} times zero samples of the corrected traces.\src{\path{test_null/}: \tool{test\_null/settings.txt}
+        (\texttt{INJ\_AFIX=\NullAfix}), the \texttt{r1:} lines of \tool{test\_null/log.txt}.}
+  \item \textbf{The host run is the stored result.} On the first test hosts, run $r_0$ reproduced the stored model result pixel by
+        pixel.\src{\dec{99}: 2 hosts, 256 rows.}
+  \item \textbf{The draws do not depend on how the batch is split.} Each host and class has its own random stream. The pilot run on
+        \NPilotHosts{} of the hosts gave \NPilotRows{} rows; \NPilotSame{} of them are identical in the batch in every column
+        but the CPU times.\src{\tool{injectAllSignal.C:\LnSeed}; compared by \tool{Writeup/MakeWriteupFigures.C} with
+        \path{pilot20/injections.txt}.}
+  \item \textbf{Every host and class was filled.} \NSkip{} host-class pairs were skipped, all because the host had no pixel of
+        that class (M \NSkipM, Q \NSkipQ, P \NSkipP); this gives \NRowsM{} (M), \NRowsQ{} (Q), \NRowsU{} (U) and \NRowsP{} (P)
+        injections.\src{\tool{batch250/skipped.txt}.}
+\end{itemize}
+The batch ran on \RunWorkers{} cores from \RunStart{} to \RunEnd{} (\RunWall{} minutes, \RunCPUh{} CPU hours of model time), on
+model \texttt{\ModelRun} and driver \texttt{\InjMD}.\src{\tool{batch250/settings.txt}, \tool{batch250/DONE},
+\tool{batch250/work/report.txt}; the runner refuses any other model, \tool{run\_batchInject.sh:\LnGuard}.}
+
+%=====================================================================================================
+\section{Results}
+\label{sec:results}
+This section is the 44\,V set; Section~\ref{sec:lv} gives the 41.5\,V set. Tables~\ref{tab:M}--\ref{tab:P} give, per class and per doubling bin of $\Atrue$, the median and the 16--84\,\% range of
+$A_{\rm after}/\Atrue$, $A_{\rm diff}/\Atrue$ and the time offset. They are computed as on the validation pages and agree with
+\path{batch250/injection_numbers.txt}.\src{Bins \tool{../plotInjection.C:\LnBins}; \tool{Writeup/MakeWriteupFigures.C}.}
+
+\subsection{Amplitude on the corrected trace}
+Figure~\ref{fig:scatter} shows reconstructed against true amplitude, and Fig.~\ref{fig:after} the ratio $A_{\rm after}/\Atrue$
+for M, Q and U. The dotted line at 240\ADC{} marks the raw amplitude a pixel outside the trigger SIAB needs to be a
+primary.\src{\tool{\XR:\LnPrimOther}.}
+\begin{itemize}
+  \item Below about 80\ADC{} the fit of the corrected trace is dominated by the host's own light and noise in $p$: the 16--84\,\%
+        range of the ratio is wide (Tables~\ref{tab:M}--\ref{tab:U}) and the points fill the NSB band (Fig.~\ref{fig:after}).
+  \item From 80 to 320\ADC{} the median reads \AfterMidLo--\AfterMidHi{} in all three classes, and from 640\ADC{} up it is within
+        \AfterHiDev\,\% of one.
+  \item The low reading at 80--320\ADC{} is the fit's, not the correction's. Class U shows it too, and in class U the model does
+        not touch $p$ below 240\ADC: \NUsame{} of the \NUbelow{} U injections below 240\ADC{} have identical before and after fits,
+        and below 320\ADC{} the medians before and after the correction differ by at most \UBeforeAfterMax.\src{Columns
+        \texttt{A\_before}, \texttt{A\_after} of \path{batch250/injections.txt}, \tool{Writeup/MakeWriteupFigures.C}.}
+\end{itemize}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/ampscatter_M.pdf}\caption{M, corrected trace}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/ampscatter_Q.pdf}\caption{Q, corrected trace}\end{subfigure}\\[4pt]
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/ampscatter_U.pdf}\caption{U, corrected trace}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/ampscatter_P.pdf}\caption{P, difference trace}\end{subfigure}
+\caption{Reconstructed against true amplitude, one panel per class: the own-pulse fit of the corrected trace for M, Q and U,
+of the difference trace for P. Black solid: $y = x$. Black dashed: $C \pm \sqrt{\GainPE\,C}$, $C = \Atrue$ (eq.~\ref{eq:poisson}).
+Light brown: the NSB band $C + n$ (M, Q and U; Section~\ref{sec:refl}). Grey dotted: 240\ADC, the raw amplitude a pixel outside the
+trigger SIAB needs to be a primary. Points outside 5--6000\ADC{} are not drawn.}
+\label{fig:scatter}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/afterratio_M.pdf}\caption{M}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/afterratio_Q.pdf}\caption{Q}\end{subfigure}\\[4pt]
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/afterratio_U.pdf}\caption{U}\end{subfigure}
+\caption{$A_{\rm after}/\Atrue$ against $\Atrue$ for the classes whose result is the corrected trace. Blue points: single
+injections; black squares: median per bin; black dashed: 16\,\% and 84\,\%. Grey solid: one; grey dashed: $1 \pm \sqrt{1/(\GainPE\,C)}$;
+light brown: the NSB band $1 + n/C$ (Section~\ref{sec:refl}). Points above 2.5 or below 0 are not drawn (M \NOutAfterM, Q \NOutAfterQ,
+U \NOutAfterU).}
+\label{fig:after}
+\end{figure}
+
+\subsection{What the correction keeps of the pulse}
+Figure~\ref{fig:diff} shows $A_{\rm diff}/\Atrue$, which by eq.~(\ref{eq:diff}) measures the correction alone.
+\begin{itemize}
+  \item Q, U and P: the median is \DiffQUPLo--\DiffQUPHi{} in every bin from 10 to 5120\ADC. The correction keeps the pulse.
+  \item M: \DiffMLowLo--\DiffMLowHi{} below \SplitADC\ADC, \DiffMMid{} at \SplitADC--320\ADC, \DiffMHighLo--\DiffMHighHi{}
+        above. This is the one place where the correction removes part of a pixel's own signal.
+\end{itemize}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/diffratio_M.pdf}\caption{M}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/diffratio_Q.pdf}\caption{Q}\end{subfigure}\\[4pt]
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/diffratio_U.pdf}\caption{U}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/diffratio_P.pdf}\caption{P}\end{subfigure}
+\caption{$A_{\rm diff}/\Atrue$, the fraction of the injected pulse left in host corrected minus injected corrected (eq.~\ref{eq:diff}),
+one panel per class. Aqua points: single injections; black squares: median per bin; black dashed: 16\,\% and 84\,\%. Grey solid:
+one; grey dashed: $1 \pm \sqrt{1/(\GainPE\,C)}$ (Section~\ref{sec:refl}). The axis is zoomed to 0.85--1.10; points outside are not drawn (M \NOutDiffM, Q \NOutDiffQ, U \NOutDiffU, P \NOutDiffP).}
+\label{fig:diff}
+\end{figure}
+
+\subsection{Where class M loses signal}
+\label{sec:mloss}
+Equation~(\ref{eq:diff}) says that any loss in the difference trace is extra crosstalk subtracted from $p$ in the injected run,
+$\xhat_{p,1} - \xhat_{p,0}$. The data agree injection by injection. For the \NLowM{} M injections below \SplitADC\ADC{} the
+median loss $(\Atrue - A_{\rm diff})/\Atrue$ is \LossMLow\,\%, and the median extra crosstalk subtracted at the sample of
+$\ttrue$ is \DxsubMLow\,\% of $\Atrue$. The loss minus the extra subtraction, per injection, has a median of \LossResidMLow\,\%
+(16--84\,\%: \LossResidLoM{} to \LossResidHiM\,\%).\src{Columns \texttt{A\_diff}, \texttt{xsub0\_at\_t}, \texttt{xsub1\_at\_t} of
+\path{batch250/injections.txt}; \tool{Writeup/MakeWriteupFigures.C}.} In the other classes, below the same amplitude, the loss
+is \LossQLow\,\% (Q), \LossULow\,\% (U) and \LossPLow\,\% (P).
+
+So when a weak pulse is added to a SIAB mate, the correction subtracts a few per cent of it as crosstalk. A SIAB mate is a
+receiver in its SIAB's fit, where its own signal and the crosstalk of the SIAB's primaries are fitted together~\cite{CR}; part
+of the added pulse is then described as crosstalk. Why the fit shares the pulse this way, and whether it depends on $K_S$ or on
+the pulse's delay, was not examined.
+
+\subsection{Time}
+Figure~\ref{fig:time} shows reconstructed against true time in 10\ns cells, one cell per trace sample, and Table~\ref{tab:time}
+counts how often the two fall in the same sample.\src{``Same sample'' $= \mathrm{round}(t_{\rm rec}/10) = \mathrm{round}(\ttrue/10)$,
+\tool{../plotInjection.C:\LnSameSample}.}
+\begin{itemize}
+  \item Above \SplitADC\ADC{} the reconstructed time is in the same sample for \SameHiLo--\SameHiHi\,\% of the injections and within
+        one sample for at least \NearHiMin\,\% (Table~\ref{tab:time}).
+  \item In class P the 16--84\,\% range of $t_{\rm diff} - \ttrue$ stays within $\pm\DtPMax\ns$ at every amplitude; in M, Q and U
+        that of $t_{\rm after} - \ttrue$ stays within $\pm\DtMQUMax\ns$ above \SplitADC\ADC{} (Tables~\ref{tab:M}--\ref{tab:P}).
+  \item Below \SplitADC\ADC{} the corrected-trace fit of M, Q and U often picks up the host's light instead of the pulse, which
+        gives the off-diagonal cells.
+\end{itemize}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/timecells_M.pdf}\caption{M, corrected trace}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/timecells_Q.pdf}\caption{Q, corrected trace}\end{subfigure}\\[4pt]
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/timecells_U.pdf}\caption{U, corrected trace}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/timecells_P.pdf}\caption{P, difference trace}\end{subfigure}
+\caption{Reconstructed against true time in 10\ns $\times$ 10\ns cells centred on the trace samples (sample $n$ at $10n$\ns), one
+panel per class; colour = injections per cell, log scale. Grey dashed: $t_{\rm rec} = \ttrue$.}
+\label{fig:time}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Reconstructed time in the same 10\ns sample as the true time, and within one sample, for all injections and for
+those with $\Atrue \ge \SplitADC\ADC$; 44\,V set above, 41.5\,V set (Section~\ref{sec:lv}) below.}
+\label{tab:time}
+\begin{tabular}{l l l r r r r r r}
+\toprule
+ & & & \multicolumn{3}{c}{all} & \multicolumn{3}{c}{$\Atrue \ge \SplitADC\ADC$} \\
+\cmidrule(lr){4-6}\cmidrule(lr){7-9}
+bias & class & trace & $N$ & same (\%) & $\le 1$ (\%) & $N$ & same (\%) & $\le 1$ (\%) \\
+\midrule
+\input{figures/tab_time_both.tex}
+\end{tabular}
+\end{table}
+
+\subsection{Was only the crosstalk removed?}
+Figure~\ref{fig:coll} and Table~\ref{tab:coll} give the median of $c$ (eq.~\ref{eq:coll}) for $p$'s SIAB mates and for the rest of
+its quadrant.
+\begin{itemize}
+  \item In Q and U, below \SplitADC\ADC, $c \approx 1$: the injected crosstalk stays in the receivers. This is expected. A pulse
+        below 240\ADC{} is not a primary, so the correction does not predict its crosstalk.\src{Primary rule
+        \tool{\XR:\LnPrimTrig}--\LnPrimOther.}
+  \item Once $p$ is bright enough to be a primary, $c$ falls: from 640\ADC{} up the median is \CollMatesHiLo--\CollMatesHiHi{} in the SIAB mates and
+        \CollQuadHiLo--\CollQuadHiHi{} in the rest of the quadrant (Table~\ref{tab:coll}).
+  \item $c$ cannot separate the injected crosstalk left in place from other changes the injection causes, for example a different
+        $K_S$ or $K_Q$; values between 0 and 1 mix both.
+\end{itemize}
+The measure covers only $p$'s quadrant. Outside it, \NOtherQuadChanged{} injections changed corrected traces, all of class U and
+all with $p$ becoming a primary ($\Atrue \ge \AOtherMin\ADC$); in each, every sample of one other quadrant changed. In
+\NOtherTrig{} of them the injected event's trigger SIAB comes from the model's fallback (flag \texttt{trig\_fallback2}): when the
+SIAB of the hardware trigger cell has no pixel of 240\ADC{} or more, the SIAB of the camera's brightest pixel is used instead,
+and a bright injected pixel can become that pixel.\src{\tool{\XR:\LnTrigFallback} with the brightest pixel of
+\tool{\XR:\LnBrightest}; columns \texttt{other\_quads\_changed}, \texttt{flags1}, \texttt{primary\_inj} of
+\path{batch250/injections.txt}.} The remaining \the\numexpr\NOtherQuadChanged-\NOtherTrig\relax{} were not traced.
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/collateral_M.pdf}\caption{M}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/collateral_Q.pdf}\caption{Q}\end{subfigure}\\[4pt]
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/collateral_U.pdf}\caption{U}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/collateral_P.pdf}\caption{P}\end{subfigure}
+\caption{Median of $c$, the rms change of the receivers' corrected signals over the rms of the injected crosstalk
+(eq.~\ref{eq:coll}), per bin of $\Atrue$, one panel per class. Magenta circles: $p$'s SIAB mates; black open squares, dashed:
+the other pixels of $p$'s quadrant. 0 = only the injected crosstalk removed; 1 = a change as large as the injected crosstalk.}
+\label{fig:coll}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Median of $c$ (eq.~\ref{eq:coll}) per class and bin of $\Atrue$: ``mates'' = $p$'s SIAB mates, ``quad.'' = the other
+pixels of its quadrant.}
+\label{tab:coll}
+\begin{tabular}{l rr rr rr rr}
+\toprule
+ & \multicolumn{2}{c}{M} & \multicolumn{2}{c}{Q} & \multicolumn{2}{c}{U} & \multicolumn{2}{c}{P} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+$\Atrue$ (ADC) & mates & quad. & mates & quad. & mates & quad. & mates & quad. \\
+\midrule
+\input{figures/tab_coll.tex}
+\end{tabular}
+\end{table}
+
+\newcommand{\amptable}[3]{%
+\begin{table}[H]
+\centering\small
+\caption{Class #1 (#2): per bin of $\Atrue$, the number of injections, the median and 16--84\,\% range of
+$A_{\rm after}/\Atrue$ and $A_{\rm diff}/\Atrue$, and of the time offset of the #3 fit.}
+\label{tab:#1}
+\begin{tabular}{l r c c c}
+\toprule
+$\Atrue$ (ADC) & $N$ & $A_{\rm after}/\Atrue$ & $A_{\rm diff}/\Atrue$ & $t_{\rm rec} - \ttrue$ (ns) \\
+\midrule
+\input{figures/tab_amp_#1.tex}
+\end{tabular}
+\end{table}}
+\amptable{M}{SIAB mates}{corrected-trace}
+\amptable{Q}{quadrant pixels}{corrected-trace}
+\amptable{U}{untouched quadrant}{corrected-trace}
+\amptable{P}{primaries; $A_{\rm after}$ holds the host primary and is not shown}{difference-trace}
+
+%=====================================================================================================
+\section{The \texorpdfstring{41.5\,V}{41.5 V} hosts}
+\label{sec:lv}
+The camera also took data at a SiPM bias of 41.5\,V. The test was repeated on events of those nights, as a separate
+set.\src{\dec{116}.}
+
+\paragraph{Hosts.} The 44\,V selection could not be reused: the stored cosmic events hold only about six events taken at 41.5\,V,
+because the scan stored a capped number of events per night.\src{\tool{../run\_scan415.sh:\LnScanSix}.} So every 41.5\,V event of the
+scan's candidate list (which covers every file of every night) that passes the scan's event rules, the flasher rule included, has
+1--16 primaries and is not in a burst night was stored again: \LvNEligible{} events in \LvNScanFiles{} files of \LvNScanNights{}
+nights.\src{\tool{../run\_scan415.sh:\LnScan415}; \path{lists/hosts415_eligible.txt}; \path{scan415/}.} \LvNHosts{} of them were drawn
+with the same seed as the 44\,V hosts (\LvHostSeed); they come from \LvNHostNights{} nights, and all \LvNHostsBias{} were taken at
+41.5\,V.\src{\tool{../lists/make\_hosts415.sh:\LnHost415}; \path{lists/hosts415_250.txt}; bias: \path{Writeup/logs/host_bias_415.txt}.}
+Unlike the 44\,V hosts, they are drawn from all candidates, not from an every-fourth subset.
+
+\paragraph{Model.} The master copy of the model has changed since the 44\,V batch (Section~\ref{sec:limits}). The 41.5\,V batch
+therefore ran on a frozen copy of the model, its fit code and the driver, exactly as the 44\,V batch ran them: model
+\texttt{\LvModelRun}, driver \texttt{\LvInjMD}.\src{\tool{../frozen\_1201fe87/README.txt:\LnFrozen}; the switch \texttt{INJ\_SRC}
+\tool{../run\_batchInject.sh:\LnInjSrc}; \tool{batch415\_250/settings.txt}.} One 44\,V host (\texttt{\RegHost}) rerun on the frozen
+copy reproduced \NRegSame{} of its \NRegRows{} rows of the 44\,V batch in every column but the CPU times.\src{\path{test_frozen_regress/injections.txt},
+compared by \tool{Writeup/MakeWriteupFigures.C}.}
+
+\paragraph{Run and checks.} The batch ran on \LvRunWorkers{} cores from \LvRunStart{} to \LvRunEnd{} (\LvRunWall{} minutes,
+\LvRunCPUh{} CPU hours of model time) and gave \LvNRows{} injections into \LvNRowHosts{} events: \LvNRowsM{} (M), \LvNRowsQ{} (Q),
+\LvNRowsU{} (U) and \LvNRowsP{} (P). \LvNSkip{} host-class pairs were skipped, all because the host had no pixel of that class (M
+\LvNSkipM, Q \LvNSkipQ, P \LvNSkipP).\src{\tool{../README.txt:\LnReadme415}; \tool{batch415\_250/work/report.txt},
+\tool{batch415\_250/skipped.txt}.} The checks of Section~\ref{sec:checks} hold: \LvNCheckOk{} injections passed the injection check,
+\LvNCheckFail{} failed and the logs hold \LvNErrLines{} error lines; corrected = raw + subtracted crosstalk to \LvCorrRelMax\ADC; all
+\LvNPilotSame{} rows of the 41.5\,V pilot run (\LvNPilotHosts{} hosts, \LvNPilotRows{} rows) are identical in the batch. $p$ was cut at
+4095 in \LvNClip{} injections (M \LvNClipM, P \LvNClipP), by up to \LvClipMax\ADC.
+
+\paragraph{Results.} Table~\ref{tab:cmp} compares the median $A_{\rm diff}/\Atrue$ of the two sets bin by bin.
+Figures~\ref{fig:scatterlv} and~\ref{fig:difflv} repeat Figs.~\ref{fig:scatter} and~\ref{fig:diff} for 41.5\,V, and the per-class
+tables are in Appendix~\ref{app:lv}.
+\begin{itemize}
+  \item Q, U and P keep the pulse: the median $A_{\rm diff}/\Atrue$ is \LvDiffQUPLo--\LvDiffQUPHi{} in every bin (44\,V:
+        \DiffQUPLo--\DiffQUPHi).
+  \item M: \LvDiffMLowLo--\LvDiffMLowHi{} below \SplitADC\ADC, \LvDiffMMid{} at \SplitADC--320\ADC{} and \LvDiffMHighLo--\LvDiffMHighHi{}
+        above (44\,V: \DiffMLowLo--\DiffMLowHi, \DiffMMid, \DiffMHighLo--\DiffMHighHi). As at 44\,V the loss is the extra crosstalk the
+        correction subtracts: below \SplitADC\ADC{} the median loss is \LvLossMLow\,\%, the median extra subtraction \LvDxsubMLow\,\%, and
+        the loss minus the extra subtraction, per injection, has a median of \LvLossResidMLow\,\% (16--84\,\%: \LvLossResidLoM{} to
+        \LvLossResidHiM\,\%).
+  \item Corrected trace: from 80 to 320\ADC{} the median $A_{\rm after}/\Atrue$ reads \LvAfterMidLo--\LvAfterMidHi{} in M, Q and U
+        (44\,V: \AfterMidLo--\AfterMidHi), and from 640\ADC{} up it is within \LvAfterHiDev\,\% of one. In class U below 240\ADC,
+        \LvNUsame{} of the \LvNUbelow{} injections have identical fits before and after the correction.
+  \item The NSB band is narrower than at 44\,V: \LvNsbLo{} to \LvNsbHi\ADC{} against \NsbLo{} to \NsbHi\ADC. Whether this comes from
+        the lower bias or from the different nights was not examined.
+  \item Time: above \SplitADC\ADC{} the reconstructed time is in the same sample for \LvSameHiLo--\LvSameHiHi\,\% of the injections
+        and within one sample for at least \LvNearHiMin\,\% (Table~\ref{tab:time}).
+  \item Only the crosstalk removed? From 640\ADC{} up the median of $c$ is \LvCollMatesHiLo--\LvCollMatesHiHi{} in the SIAB mates and
+        \LvCollQuadHiLo--\LvCollQuadHiHi{} in the rest of the quadrant (44\,V: \CollMatesHiLo--\CollMatesHiHi{} and
+        \CollQuadHiLo--\CollQuadHiHi). \LvNOtherQuadChanged{} injections changed corrected traces outside $p$'s quadrant: \LvNOtherU{} of
+        class U, \LvNOtherSrc{} with $p$ a primary ($\Atrue \ge \LvAOtherMin\ADC$), \LvNOtherTrig{} with the trigger-SIAB fallback;
+        \LvNOtherFullQuad{} of them changed every sample of one other quadrant.\src{Columns \texttt{other\_quads\_changed}, \texttt{flags1},
+        \texttt{primary\_inj} of \path{batch415_250/injections.txt}; \tool{Writeup/MakeWriteupFigures.C}.}
+\end{itemize}
+
+\begin{table}[H]
+\centering\small
+\caption{Median $A_{\rm diff}/\Atrue$ per class and bin of $\Atrue$: 44\,V set (Section~\ref{sec:results}) and 41.5\,V set.}
+\label{tab:cmp}
+\begin{tabular}{l rr rr rr rr}
+\toprule
+ & \multicolumn{2}{c}{M} & \multicolumn{2}{c}{Q} & \multicolumn{2}{c}{U} & \multicolumn{2}{c}{P} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+$\Atrue$ (ADC) & 44\,V & 41.5\,V & 44\,V & 41.5\,V & 44\,V & 41.5\,V & 44\,V & 41.5\,V \\
+\midrule
+\input{figures/tab_cmp.tex}
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/ampscatter_M_415.pdf}\caption{M, corrected trace}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/ampscatter_Q_415.pdf}\caption{Q, corrected trace}\end{subfigure}\\[4pt]
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/ampscatter_U_415.pdf}\caption{U, corrected trace}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/ampscatter_P_415.pdf}\caption{P, difference trace}\end{subfigure}
+\caption{41.5\,V set: reconstructed against true amplitude, as Fig.~\ref{fig:scatter}. Black solid: $y = x$. Black dashed:
+$C \pm \sqrt{\GainPE\,C}$. Light brown: the NSB band $C + n$ of this set (M, Q and U). Grey dotted: 240\ADC.}
+\label{fig:scatterlv}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/diffratio_M_415.pdf}\caption{M}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/diffratio_Q_415.pdf}\caption{Q}\end{subfigure}\\[4pt]
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/diffratio_U_415.pdf}\caption{U}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.49\textwidth}\includegraphics[width=\textwidth]{figures/diffratio_P_415.pdf}\caption{P}\end{subfigure}
+\caption{41.5\,V set: $A_{\rm diff}/\Atrue$, as Fig.~\ref{fig:diff}. Grey solid: one; grey dashed: $1 \pm \sqrt{1/(\GainPE\,C)}$. The
+axis is zoomed to 0.85--1.10; points outside are not drawn (M \LvNOutDiffM, Q \LvNOutDiffQ, U \LvNOutDiffU, P \LvNOutDiffP).}
+\label{fig:difflv}
+\end{figure}
+
+%=====================================================================================================
+\section{What the test cannot show}
+\label{sec:limits}
+\begin{itemize}
+  \item \textbf{Template shapes.} The injected pulse and its crosstalk are built from the same library templates the correction
+        uses, so the test cannot show errors in the templates' shapes.
+  \item \textbf{$K = 1$.} The injected crosstalk is the library's at $K = 1$, while the fitted $K$ is well below one when the
+        brightest primary is under about 1000\ADC~\cite{CR}.
+  \item \textbf{Weak pulses are not primaries.} A pulse below 240\ADC{} never becomes a primary, so its crosstalk is never
+        predicted; that part of the method is not tested here.
+  \item \textbf{Events.} The hosts are cosmic events with 1--16 primaries; flasher events, saturated injected pixels and pixels
+        saturated in the host are not tested. Ten injections share each host, so injections of one host are not independent.
+  \item \textbf{Bias.} The 44\,V set holds \NHostsOdd{} event taken at another bias (\texttt{\HostsOdd}, \NInjOdd{} injections). The
+        photon-statistics lines use the same $g = \GainPE$ ADC per photoelectron at both voltages \dec{116}, not a measured gain.
+  \item \textbf{Model version.} Both batches ran on model \texttt{\ModelRun}~\dec{92}. The model has changed six times since:
+        no pedestal range for readable pixels \dec{100}, an optional CPU-time limit per event (off by default) \dec{103}, the
+        primaries of later SIABs chosen on traces already cleaned of earlier SIABs' crosstalk \dec{105}, a fallback for missing
+        saturated-primary templates \dec{107}, a stop for fits that flip between two states \dec{110} (kept, \dec{114}), and a switch for
+        the trigger-SIAB fallback, on by default as before \dec{115}. The current model is
+        \texttt{\ModelNow}. The test has not been rerun on it; the driver refuses any model but \texttt{\ModelRun}.
+\end{itemize}
+
+\section{Open points}
+\begin{enumerate}
+  \item Class M keeps only \DiffMLowLo--\DiffMLowHi{} of pulses below \SplitADC\ADC{}: the SIAB fit takes the rest as crosstalk
+        (Section~\ref{sec:mloss}); the reason inside the fit is not known.
+  \item \NOtherQuadChanged{} class-U injections changed a whole other quadrant; \NOtherTrig{} go with the trigger-SIAB fallback,
+        \the\numexpr\NOtherQuadChanged-\NOtherTrig\relax{} are not traced.
+  \item Values of $c$ between 0 and 1 are not split into crosstalk left in place and other changes.
+  \item The test has not been rerun on the current model.
+  \item The 44\,V set keeps its \NHostsOdd{} event taken at 42.0\,V (\NInjOdd{} injections); whether to drop it is open.
+\end{enumerate}
+
+%=====================================================================================================
+\section{Files and commands}
+\label{sec:files}
+All paths relative to \path{~/crosstalkremoval/allsignal/injection/}; \path{README.txt} there describes every file.
+\begin{itemize}
+  \item \texttt{injectAllSignal.C}: the driver (one host, all classes); \texttt{run\_batchInject.sh <hosts> <outdir> <workers>}
+        runs it in parallel. The batch: \texttt{INJ\_VERBOSE=1 ./run\_batchInject.sh lists/hosts\_250.txt batch250 16}.
+  \item \texttt{lists/make\_hosts.sh [n] [seed]}: the host lists.
+  \item The 41.5\,V set: \texttt{./run\_scan415.sh} stores the candidates in \path{scan415/}; \texttt{lists/make\_hosts415.sh 250 20261117}
+        draws the hosts; \path{INJ_SRC=frozen_1201fe87/allsignal/injection} \path{INJ_VERBOSE=1} \path{./run_batchInject.sh}
+        \path{lists/hosts415_250.txt} \path{batch415_250} \texttt{16 scan415} runs the batch on the frozen model.
+  \item \texttt{plotInjection.C} via \texttt{./run\_plotInjection.sh <dir> 5 25 "<tag>"} (tag empty for \path{batch250},
+        \texttt{"41.5 V hosts"} for \path{batch415_250}): the validation pages \path{<dir>/InjectionValidation_<class>.pdf} (14 pages each:
+        1--2 reconstructed against true amplitude, 2 with every fitted point; 3--4 time; 5--6 before the correction; 7--8 the other trace;
+        9 amplitude ratio; 10 time offset; 11 ratio against delay; 12 the model's own amplitude; 13--14 crosstalk left in the receivers),
+        \path{<dir>/Examples_<class>.pdf} (5 examples, 2 pages each) and \path{<dir>/injection_numbers.txt}.
+  \item \path{<dir>/injections.txt}: one row per injection, column legend in its header; \path{<dir>/traces_*.root}: the
+        traces of $p$; \path{<dir>/skipped.txt}, \path{<dir>/settings.txt}, \path{<dir>/work/report.txt}.
+  \item This note: \texttt{Writeup/make\_writeup.sh} runs \texttt{Writeup/make\_numbers.sh} (run facts, code line numbers and the
+        example from the files above, then \texttt{Writeup/MakeWriteupFigures.C} once per set for the numbers, tables and figures; the
+        41.5\,V numbers carry the prefix \texttt{Lv}) and LaTeX.
+\end{itemize}
+
+% keep the heading with the first rows of its table (no needspace.sty in latex.sif)
+\par\vspace{0pt plus 10\baselineskip}\penalty-200\vspace{0pt plus -10\baselineskip}
+\section{Symbols}
+\begin{longtable}{>{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}p{12.0cm}}
+\toprule
+symbol & meaning \\
+\midrule
+\endhead
+$p$ & the injected pixel. \\
+$i$ & a receiver of $p$'s crosstalk: one of its 15 SIAB mates or 48 other quadrant pixels. \\
+$n$ & sample number, 0--511; one sample = 10\ns. \\
+$u$ & time relative to the injected pulse's peak, $u = 10n - \ttrue$ (ns). \\
+$\mathrm{raw}_i(n)$, $\mathrm{raw}^{\rm inj}_i(n)$ & raw trace of pixel $i$ in the host and in the injected copy (ADC; a pulse dips down). \\
+$y(n)$ & signal: pedestal (mean of samples 0--99) minus the trace, so a pulse points up (ADC). \\
+$\Atrue$, $\ttrue$ & amplitude (ADC) and peak time (ns) of the injected pulse. \\
+$A_{\min}$, $A_{\max}$ & lower end of the amplitude range (10\ADC) and $p$'s saturation limit (eq.~\ref{eq:ladder}). \\
+$j$, $v$ & step of the amplitude ladder (0--9) and the uniform draw inside it. \\
+$t_{\rm ref}$, $\Delta t$ & fitted time of the host's brightest pixel, and the injected pulse's delay after it (0--30\ns). \\
+$P_p(u)$ & library own-pulse template of $p$, peak 1 at $u = 0$. \\
+$X_{pi}(u)$, $X^{\rm high}_{pi}(u)$ & library crosstalk template from $p$ into $i$ per ADC of source amplitude, and the fixed mates template for sources of 1500\ADC{} or more (in ADC). \\
+$y^{\rm inj}_i(n)$ & injected signal in pixel $i$ (eqs.~\ref{eq:inj}, \ref{eq:injx}). \\
+$r_0$, $r_1$ & the model run on the host and on the injected copy. \\
+$\mathrm{corr}_0$, $\mathrm{corr}_1$ & corrected trace of $p$ in $r_0$ and $r_1$ (raw ADC). \\
+$\xhat_{p,0}$, $\xhat_{p,1}$ & crosstalk the model subtracts from $p$ in $r_0$ and $r_1$ (signal units). \\
+$d(n)$ & difference trace, $\mathrm{corr}_0 - \mathrm{corr}_1$ minus its mean over samples 0--99 (eq.~\ref{eq:diff}). \\
+$k_0$ & largest sample of the fitted signal in 230--250. \\
+$A_{\rm before}$, $A_{\rm after}$, $A_{\rm host}$, $A_{\rm diff}$ & own-pulse fit amplitude (eq.~\ref{eq:fit}) of the injected raw, injected corrected, host corrected and difference signals; $t$ likewise. \\
+$t_{\rm rec}$ & reconstructed time: $t_{\rm after}$ for M, Q, U; $t_{\rm diff}$ for P. \\
+$e_i(n)$, $c$ & change of receiver $i$'s corrected signal caused by the injection, and its rms over the injected crosstalk's (eq.~\ref{eq:coll}). \\
+$K_S$, $\delta_S$, $K_Q$, $\delta_Q$ & the model's fitted crosstalk factors and delays inside a SIAB and between the SIABs of a quadrant~\cite{CR}. \\
+M, Q, U, P & classes of $p$: SIAB mate, quadrant pixel, untouched quadrant, primary (Section~\ref{sec:idea}). \\
+$C$ & $\Atrue$ in ADC, in the reference lines of the figures (Section~\ref{sec:refl}). \\
+$g$ & ADC counts per photoelectron, \GainPE{} for both bias voltages (a set value, \dec{116}). \\
+$N$, $A_{\rm error}$ & photoelectrons in a pulse of $C$ ADC, $N = C/g$, and its Poisson spread in ADC (eq.~\ref{eq:poisson}). \\
+$n$ & NSB: the 16--84\,\% range of $A_{\rm host}$ over the class-U injections of a set (Section~\ref{sec:refl}). \\
+\bottomrule
+\end{longtable}
+
+\appendix
+\section{Tables of the \texorpdfstring{41.5\,V}{41.5 V} set}
+\label{app:lv}
+As Tables~\ref{tab:M}--\ref{tab:P}, for the 41.5\,V set (Section~\ref{sec:lv}).
+\newcommand{\amptablelv}[3]{%
+\begin{table}[H]
+\centering\small
+\caption{41.5\,V set, class #1 (#2): per bin of $\Atrue$, the number of injections, the median and 16--84\,\% range of
+$A_{\rm after}/\Atrue$ and $A_{\rm diff}/\Atrue$, and of the time offset of the #3 fit.}
+\label{tab:#1lv}
+\begin{tabular}{l r c c c}
+\toprule
+$\Atrue$ (ADC) & $N$ & $A_{\rm after}/\Atrue$ & $A_{\rm diff}/\Atrue$ & $t_{\rm rec} - \ttrue$ (ns) \\
+\midrule
+\input{figures/tab_amp_#1_415.tex}
+\end{tabular}
+\end{table}}
+\amptablelv{M}{SIAB mates}{corrected-trace}
+\amptablelv{Q}{quadrant pixels}{corrected-trace}
+\amptablelv{U}{untouched quadrant}{corrected-trace}
+\amptablelv{P}{primaries; $A_{\rm after}$ holds the host primary and is not shown}{difference-trace}
+
+\begin{thebibliography}{9}
+\bibitem{CR} \emph{Removing crosstalk with a signal in every pixel}, Trinity Demonstrator analysis note,
+  \path{~/crosstalkremoval/allsignal/Writeup/CrosstalkRemoval.pdf}.
+\end{thebibliography}
+\end{document}
